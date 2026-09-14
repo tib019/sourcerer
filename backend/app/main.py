@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app.compliance import AiDisclosure, disclosure
 from app.config import Settings
 from app.errors import (
     DocumentNotFoundError,
@@ -97,12 +98,20 @@ class CitationResponse(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     citations: list[CitationResponse]
+    # Art. 50 Abs. 1 KI-VO: die Antwort ist eine Formulierung des Modells, auch
+    # wenn sie mit Zitaten wie ein Quellenauszug aussieht.
+    ai_disclosure: AiDisclosure = Field(default_factory=lambda: disclosure("chat_answer"))
 
 
 class AudioOverviewResponse(BaseModel):
     summary: str
     media_type: str
     audio_base64: str
+    # Art. 50 Abs. 2 KI-VO: synthetische Sprache ist der ausdruecklich genannte
+    # Fall der maschinenlesbaren Kennzeichnungspflicht.
+    ai_disclosure: AiDisclosure = Field(
+        default_factory=lambda: disclosure("audio_overview")
+    )
 
 
 # --- Composition Root --------------------------------------------------------

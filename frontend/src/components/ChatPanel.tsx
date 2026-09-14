@@ -42,6 +42,18 @@ export function ChatPanel({
                 ? "Stell eine Frage zu deinen Quellen."
                 : "Lade zuerst eine Quelle hoch, dann stell deine Frage."}
             </p>
+            {/*
+              Art. 50 Abs. 1 KI-VO (Verordnung (EU) 2024/1689, anwendbar seit
+              02.08.2026): Wer mit einem KI-System interagiert, muss das
+              erkennen können. Eine mit Zitaten belegte Antwort sieht aus wie
+              ein Auszug aus den Quellen, ist aber eine Formulierung des
+              Modells — der Hinweis gehört deshalb sichtbar hierher.
+            */}
+            <p className="mx-auto mt-4 max-w-md text-xs text-slate-400">
+              Antworten erzeugt ein KI-System aus deinen Quellen. Sie sind
+              belegt, aber nicht von einem Menschen verfasst — prüfe sie anhand
+              der verlinkten Textstellen.
+            </p>
           </div>
         )}
         {messages.map((message, i) => (
@@ -57,12 +69,17 @@ export function ChatPanel({
               }`}
             >
               {message.role === "assistant" ? (
-                <AnswerText
-                  text={message.text}
-                  citations={message.citations}
-                  onCitationClick={onCitationClick}
-                  activeCitation={activeCitation}
-                />
+                <>
+                  <AnswerText
+                    text={message.text}
+                    citations={message.citations}
+                    onCitationClick={onCitationClick}
+                    activeCitation={activeCitation}
+                  />
+                  <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+                    KI-generiert aus deinen Quellen
+                  </p>
+                </>
               ) : (
                 message.text
               )}

@@ -14,6 +14,7 @@ import re
 
 from pydantic import BaseModel, Field, ValidationError
 
+from app.compliance import AiDisclosure, disclosure
 from app.domain import Chunk
 from app.errors import EmptyDocumentError, GenerationError
 from app.providers.llm import LLMProvider
@@ -66,6 +67,7 @@ class ReportResult(BaseModel):
     title: str
     sections: list[ReportSection] = Field(min_length=1)
     sources: list[StudioSource] = Field(default_factory=list)
+    ai_disclosure: AiDisclosure = Field(default_factory=lambda: disclosure("report"))
 
 
 class Flashcard(BaseModel):
@@ -77,6 +79,7 @@ class Flashcard(BaseModel):
 class FlashcardsResult(BaseModel):
     cards: list[Flashcard] = Field(min_length=8, max_length=12)
     sources: list[StudioSource] = Field(default_factory=list)
+    ai_disclosure: AiDisclosure = Field(default_factory=lambda: disclosure("flashcards"))
 
 
 class QuizQuestion(BaseModel):
@@ -89,6 +92,7 @@ class QuizQuestion(BaseModel):
 class QuizResult(BaseModel):
     questions: list[QuizQuestion] = Field(min_length=1)
     sources: list[StudioSource] = Field(default_factory=list)
+    ai_disclosure: AiDisclosure = Field(default_factory=lambda: disclosure("quiz"))
 
 
 class _MindmapBranch(BaseModel):
@@ -105,6 +109,7 @@ class _MindmapTree(BaseModel):
 
 class MindmapResult(BaseModel):
     mermaid: str
+    ai_disclosure: AiDisclosure = Field(default_factory=lambda: disclosure("mindmap"))
 
 
 _BASE_RULES = """Regeln:

@@ -158,6 +158,18 @@ export function StudioPanel({
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
           Studio
         </h2>
+        {/*
+          Art. 50 Abs. 2 KI-VO: Bericht, Karteikarten, Quiz, Mindmap und
+          Audio-Overview sind synthetische Inhalte. Die maschinenlesbare
+          Kennzeichnung liefert die API im Feld ai_disclosure; hier steht der
+          sichtbare Hinweis für die Person, die die Inhalte weiterverwendet.
+          Synthetische Sprache — das Audio-Overview — ist der von der
+          Verordnung ausdrücklich genannte Fall.
+        */}
+        <p className="mt-2 text-xs leading-relaxed text-slate-400">
+          Alle Studio-Inhalte werden von einem KI-System aus deinen Quellen
+          erzeugt. Wer sie veröffentlicht, muss die KI-Erzeugung offenlegen.
+        </p>
         <nav className="mt-3 flex gap-1">
           {tabs.map((t) => (
             <button
