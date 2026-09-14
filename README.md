@@ -1,5 +1,9 @@
 # Sourcerer 🧙‍♂️📚
 
+![CI](https://github.com/tib019/sourcerer/actions/workflows/ci.yml/badge.svg)
+![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
+
 > **Der Sourcerer zaubert nicht — er belegt. Keine Antwort ohne Quelle.**
 
 Ein NotebookLM-Klon: Dokumente hochladen, Fragen stellen, Antworten **ausschließlich aus den
