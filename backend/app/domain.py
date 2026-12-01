@@ -81,3 +81,4 @@ class DocumentMeta:
 class Notebook:
     id: str
     name: str
+    owner_id: str | None = None  # Supabase-Auth-User; None = Auth aus (Single-User-Demo)

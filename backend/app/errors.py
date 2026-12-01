@@ -35,3 +35,7 @@ class UrlFetchFailedError(SourcererError):
 
 class DocumentNotFoundError(SourcererError):
     """Unbekannte Dokument-ID (oder Dokument gehört zu einem anderen Notebook)."""
+
+
+class AuthenticationError(SourcererError):
+    """Kein, abgelaufenes oder ungültiges Zugangstoken (→ 401)."""

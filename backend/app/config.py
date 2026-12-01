@@ -36,6 +36,12 @@ class Settings:
     )
     supabase_url: str = field(default_factory=lambda: os.environ.get("SUPABASE_URL", ""))
     supabase_key: str = field(default_factory=lambda: os.environ.get("SUPABASE_KEY", ""))
+    # Auth (ADR-011): "off" = Single-User-Demo/offline, "supabase" = OAuth via Supabase Auth
+    auth: str = field(default_factory=lambda: os.environ.get("SOURCERER_AUTH", "off"))
+    # Nur für Legacy-HS256-Projekte; leer = asymmetrische Keys über JWKS (empfohlen)
+    supabase_jwt_secret: str = field(
+        default_factory=lambda: os.environ.get("SUPABASE_JWT_SECRET", "")
+    )
     chunk_size: int = field(
         default_factory=lambda: int(os.environ.get("SOURCERER_CHUNK_SIZE", "800"))
     )
@@ -68,6 +74,10 @@ class Settings:
     def validate(self) -> None:
         if self.providers not in ("fake", "openai"):
             raise ValueError("SOURCERER_PROVIDERS muss 'fake' oder 'openai' sein")
+        if self.auth not in ("off", "supabase"):
+            raise ValueError("SOURCERER_AUTH muss 'off' oder 'supabase' sein")
+        if self.auth == "supabase" and not self.supabase_url:
+            raise ValueError("SOURCERER_AUTH=supabase braucht SUPABASE_URL (Issuer/JWKS)")
         if self.providers == "openai":
             missing = [
                 name

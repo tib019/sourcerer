@@ -14,13 +14,14 @@ from app.errors import DocumentNotFoundError, NotebookNotFoundError
 
 class NotebookRepository(ABC):
     @abstractmethod
-    def create_notebook(self, name: str) -> Notebook: ...
+    def create_notebook(self, name: str, owner_id: str | None = None) -> Notebook: ...
 
     @abstractmethod
     def get_notebook(self, notebook_id: str) -> Notebook: ...
 
     @abstractmethod
-    def list_notebooks(self) -> list[Notebook]: ...
+    def list_notebooks(self, owner_id: str | None = None) -> list[Notebook]:
+        """Notebooks GENAU dieses Owners (None = nur besitzerlose, Auth-aus-Modus)."""
 
     @abstractmethod
     def delete_notebook(self, notebook_id: str) -> None:
@@ -56,8 +57,8 @@ class InMemoryNotebookRepository(NotebookRepository):
         self._documents: dict[str, list[DocumentMeta]] = {}
         self._chunks: dict[str, list[Chunk]] = {}
 
-    def create_notebook(self, name: str) -> Notebook:
-        notebook = Notebook(id=new_id(), name=name)
+    def create_notebook(self, name: str, owner_id: str | None = None) -> Notebook:
+        notebook = Notebook(id=new_id(), name=name, owner_id=owner_id)
         self._notebooks[notebook.id] = notebook
         self._documents[notebook.id] = []
         return notebook
@@ -68,8 +69,8 @@ class InMemoryNotebookRepository(NotebookRepository):
             raise NotebookNotFoundError(f"Notebook '{notebook_id}' existiert nicht.")
         return notebook
 
-    def list_notebooks(self) -> list[Notebook]:
-        return list(self._notebooks.values())
+    def list_notebooks(self, owner_id: str | None = None) -> list[Notebook]:
+        return [n for n in self._notebooks.values() if n.owner_id == owner_id]
 
     def delete_notebook(self, notebook_id: str) -> None:
         self.get_notebook(notebook_id)

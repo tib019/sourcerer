@@ -11,3 +11,5 @@ beautifulsoup4>=4.12
 openai>=1.40
 pinecone>=5.0
 supabase>=2.6
+# OAuth: Supabase-JWT-Verifikation (HS256 oder ES256/RS256 via JWKS, ADR-011)
+pyjwt[crypto]>=2.9

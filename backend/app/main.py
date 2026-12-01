@@ -9,13 +9,17 @@ from __future__ import annotations
 import base64
 import logging
 
-from fastapi import FastAPI, File, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from app.auth import ANONYMOUS, AuthUser, SupabaseJwtVerifier, TokenVerifier
 from app.config import Settings
+from app.domain import Notebook
 from app.errors import (
+    AuthenticationError,
     DocumentNotFoundError,
     EmptyDocumentError,
     FileTooLargeError,
@@ -61,6 +65,14 @@ class CreateNotebookRequest(BaseModel):
 class NotebookResponse(BaseModel):
     id: str
     name: str
+
+
+class MeResponse(BaseModel):
+    auth: str
+    id: str | None
+    email: str | None = None
+    name: str | None = None
+    avatar_url: str | None = None
 
 
 class PasteTextRequest(BaseModel):
@@ -111,10 +123,17 @@ class AudioOverviewResponse(BaseModel):
 def create_app(
     settings: Settings | None = None,
     url_fetcher: WebPageFetcher | None = None,
+    token_verifier: TokenVerifier | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     settings.validate()
     url_fetcher = url_fetcher or WebPageFetcher()
+    if settings.auth == "supabase" and token_verifier is None:
+        token_verifier = SupabaseJwtVerifier(
+            supabase_url=settings.supabase_url,
+            jwt_secret=settings.supabase_jwt_secret or None,
+        )
+    verifier = token_verifier if settings.auth == "supabase" else None
 
     repository: NotebookRepository
     if settings.providers == "openai":
@@ -175,28 +194,57 @@ def create_app(
 
     _register_error_handlers(app)
 
-    @app.get("/health", summary="Health-Check inkl. aktivem Provider-Modus")
+    # --- Auth-Dependencies (ADR-011) -------------------------------------------
+    bearer = HTTPBearer(auto_error=False, description="Supabase-Access-Token (OAuth)")
+
+    # Dependencies als Default-Werte (nicht Annotated-Aliase): mit
+    # `from __future__ import annotations` könnte FastAPI lokale Aliase nicht auflösen.
+    def current_user(
+        credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    ) -> AuthUser:
+        if verifier is None:
+            return ANONYMOUS  # Auth aus: Single-User-Demo / offline
+        if credentials is None or not credentials.credentials:
+            raise AuthenticationError("Anmeldung erforderlich.")
+        return verifier.verify(credentials.credentials)
+
+    def owned_notebook(notebook_id: str, user: AuthUser = Depends(current_user)) -> Notebook:
+        notebook = repository.get_notebook(notebook_id)
+        # Fremdes Notebook → 404 statt 403: verrät nicht, dass die ID existiert.
+        if notebook.owner_id != user.id:
+            raise NotebookNotFoundError(f"Notebook '{notebook_id}' existiert nicht.")
+        return notebook
+
+    user_dep = Depends(current_user)
+    owned = Depends(owned_notebook)
+
+    @app.get("/health", summary="Health-Check inkl. aktivem Provider- und Auth-Modus")
     def health() -> dict[str, str]:
-        return {"status": "ok", "providers": settings.providers}
+        return {"status": "ok", "providers": settings.providers, "auth": settings.auth}
+
+    @app.get("/me", response_model=MeResponse, summary="Aktueller Nutzer (aus dem Token)")
+    def me(user: AuthUser = user_dep) -> MeResponse:
+        return MeResponse(auth=settings.auth, **user.__dict__)
 
     @app.post("/notebooks", response_model=NotebookResponse, status_code=201,
-              summary="Notebook anlegen")
-    def create_notebook(body: CreateNotebookRequest) -> NotebookResponse:
-        notebook = repository.create_notebook(body.name)
+              summary="Notebook anlegen (gehört dem aufrufenden Nutzer)")
+    def create_notebook(body: CreateNotebookRequest, user: AuthUser = user_dep) -> NotebookResponse:
+        notebook = repository.create_notebook(body.name, owner_id=user.id)
         return NotebookResponse(id=notebook.id, name=notebook.name)
 
     @app.get("/notebooks", response_model=list[NotebookResponse],
-             summary="Alle Notebooks auflisten")
-    def list_notebooks() -> list[NotebookResponse]:
+             summary="Eigene Notebooks auflisten")
+    def list_notebooks(user: AuthUser = user_dep) -> list[NotebookResponse]:
         return [
-            NotebookResponse(id=n.id, name=n.name) for n in repository.list_notebooks()
+            NotebookResponse(id=n.id, name=n.name)
+            for n in repository.list_notebooks(owner_id=user.id)
         ]
 
     # 204-Routen: response_class=Response (body-los) — FastAPIs Default-JSONResponse
     # wuerde 'null' rendern, was neuere Starlette-Versionen bei 204 asserten.
     @app.delete("/notebooks/{notebook_id}", status_code=204, response_class=Response,
                 summary="Notebook löschen (Metadaten + Vektor-Namespace)")
-    def delete_notebook(notebook_id: str) -> None:
+    def delete_notebook(notebook_id: str, _: Notebook = owned) -> None:
         repository.delete_notebook(notebook_id)
         # Vektor-Seite miträumen — sonst bleiben Orphans im Namespace (2d).
         store.delete_namespace(notebook_id)
@@ -207,8 +255,12 @@ def create_app(
         status_code=201,
         summary="Datei-Upload (PDF/TXT/MD)",
     )
-    async def upload_document(notebook_id: str, file: UploadFile = File(...)) -> DocumentResponse:
-        data = await file.read()
+    async def upload_document(
+        notebook_id: str, file: UploadFile = File(...), _: Notebook = owned
+    ) -> DocumentResponse:
+        # Höchstens Limit+1 Bytes lesen: Übergroßes landet nie komplett im RAM,
+        # der Ingestor erkennt die Überschreitung trotzdem (→ 413).
+        data = await file.read(settings.max_upload_bytes + 1)
         media_type = _normalize_media_type(file.content_type, file.filename or "")
         result = ingestor.ingest(
             data,
@@ -230,7 +282,9 @@ def create_app(
         status_code=201,
         summary="Text als Quelle einfügen",
     )
-    def paste_text(notebook_id: str, body: PasteTextRequest) -> DocumentResponse:
+    def paste_text(
+        notebook_id: str, body: PasteTextRequest, _: Notebook = owned
+    ) -> DocumentResponse:
         result = ingestor.ingest(
             body.text.encode("utf-8"),
             filename=body.name,
@@ -253,8 +307,9 @@ def create_app(
         description="Nur http/https, interne Ziele geblockt, max. 5 MB, "
         "nur text/html oder text/plain (ADR-009).",
     )
-    def import_url(notebook_id: str, body: ImportUrlRequest) -> DocumentResponse:
-        repository.get_notebook(notebook_id)
+    def import_url(
+        notebook_id: str, body: ImportUrlRequest, _: Notebook = owned
+    ) -> DocumentResponse:
         page = url_fetcher.fetch(body.url)  # wirft UrlNotAllowed/UrlFetchFailed (ADR-009)
         result = ingestor.ingest(
             page.text.encode("utf-8"),
@@ -276,7 +331,7 @@ def create_app(
         "/notebooks/{notebook_id}/documents", response_model=list[DocumentResponse],
         summary="Quellen eines Notebooks auflisten"
     )
-    def list_documents(notebook_id: str) -> list[DocumentResponse]:
+    def list_documents(notebook_id: str, _: Notebook = owned) -> list[DocumentResponse]:
         return [
             DocumentResponse(
                 id=d.id,
@@ -294,8 +349,7 @@ def create_app(
                 summary="Einzelne Quelle löschen",
                 description="Entfernt Vektoren NUR dieses Dokuments (Namespace "
                 "bleibt) und danach die Metadaten (Chunks via FK CASCADE).")
-    def delete_document(notebook_id: str, document_id: str) -> None:
-        repository.get_notebook(notebook_id)
+    def delete_document(notebook_id: str, document_id: str, _: Notebook = owned) -> None:
         # Existenz VOR dem Vektor-Löschen prüfen (404 statt stiller Teil-Löschung) …
         if not any(d.id == document_id for d in repository.list_documents(notebook_id)):
             raise DocumentNotFoundError(
@@ -308,8 +362,7 @@ def create_app(
 
     @app.post("/notebooks/{notebook_id}/reset", status_code=204, response_class=Response,
               summary="Notebook leeren, aber behalten")
-    def reset_notebook(notebook_id: str) -> None:
-        repository.get_notebook(notebook_id)
+    def reset_notebook(notebook_id: str, _: Notebook = owned) -> None:
         store.delete_namespace(notebook_id)
         repository.reset_notebook(notebook_id)
 
@@ -318,38 +371,32 @@ def create_app(
         response_model=SuggestedQuestionsResult,
         summary="3-4 Einstiegsfragen aus den Quellen",
     )
-    def suggested_questions(notebook_id: str) -> SuggestedQuestionsResult:
-        repository.get_notebook(notebook_id)
+    def suggested_questions(notebook_id: str, _: Notebook = owned) -> SuggestedQuestionsResult:
         return studio.suggested_questions(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/report", response_model=ReportResult,
               summary="Zitierter Bericht über alle Quellen")
-    def report(notebook_id: str) -> ReportResult:
-        repository.get_notebook(notebook_id)
+    def report(notebook_id: str, _: Notebook = owned) -> ReportResult:
         return studio.report(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/flashcards", response_model=FlashcardsResult,
               summary="8-12 Karteikarten aus den Quellen")
-    def flashcards(notebook_id: str) -> FlashcardsResult:
-        repository.get_notebook(notebook_id)
+    def flashcards(notebook_id: str, _: Notebook = owned) -> FlashcardsResult:
         return studio.flashcards(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/quiz", response_model=QuizResult,
               summary="Multiple-Choice-Quiz aus den Quellen")
-    def quiz(notebook_id: str) -> QuizResult:
-        repository.get_notebook(notebook_id)
+    def quiz(notebook_id: str, _: Notebook = owned) -> QuizResult:
         return studio.quiz(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/mindmap", response_model=MindmapResult,
               summary="Mindmap (Mermaid, serverseitig bereinigt)")
-    def mindmap(notebook_id: str) -> MindmapResult:
-        repository.get_notebook(notebook_id)
+    def mindmap(notebook_id: str, _: Notebook = owned) -> MindmapResult:
         return studio.mindmap(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/audio-overview", response_model=AudioOverviewResponse,
               summary="Quellen-Zusammenfassung als Audio (TTS)")
-    def audio_overview(notebook_id: str) -> AudioOverviewResponse:
-        repository.get_notebook(notebook_id)
+    def audio_overview(notebook_id: str, _: Notebook = owned) -> AudioOverviewResponse:
         overview = audio_overview_service.generate(notebook_id)
         return AudioOverviewResponse(
             summary=overview.summary,
@@ -362,8 +409,7 @@ def create_app(
               description="Antwortet ausschließlich aus den Quellen des Notebooks, "
               "mit [n]-Zitaten. Ohne belastbare Quelle: 'Dazu steht nichts "
               "in den Quellen.'")
-    def chat(notebook_id: str, body: ChatRequest) -> ChatResponse:
-        repository.get_notebook(notebook_id)
+    def chat(notebook_id: str, body: ChatRequest, _: Notebook = owned) -> ChatResponse:
         answer = pipeline.answer(body.question, notebook_id)
         return ChatResponse(
             answer=answer.text,
@@ -383,6 +429,15 @@ def _normalize_media_type(content_type: str | None, filename: str) -> str:
 
 
 def _register_error_handlers(app: FastAPI) -> None:
+    def unauthorized(request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=401,
+            content={"detail": str(exc)},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    app.add_exception_handler(AuthenticationError, unauthorized)
+
     for error_type, status in (
         (UnsupportedFileTypeError, 400),
         (FileTooLargeError, 413),

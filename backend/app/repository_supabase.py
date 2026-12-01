@@ -16,6 +16,10 @@ from app.errors import DocumentNotFoundError, NotebookNotFoundError
 from app.repository import NotebookRepository
 
 
+def _to_notebook(row: dict[str, Any]) -> Notebook:
+    return Notebook(id=row["id"], name=row["name"], owner_id=row.get("owner_id"))
+
+
 class SupabaseLike(Protocol):
     """Der schmale Ausschnitt des supabase-py-Clients, den wir benutzen."""
 
@@ -32,30 +36,30 @@ class SupabaseNotebookRepository(NotebookRepository):
     def __init__(self, client: SupabaseLike) -> None:
         self._client = client
 
-    def create_notebook(self, name: str) -> Notebook:
-        notebook = Notebook(id=new_id(), name=name)
+    def create_notebook(self, name: str, owner_id: str | None = None) -> Notebook:
+        notebook = Notebook(id=new_id(), name=name, owner_id=owner_id)
         self._client.table("notebooks").insert(
-            {"id": notebook.id, "name": notebook.name}
+            {"id": notebook.id, "name": notebook.name, "owner_id": owner_id}
         ).execute()
         return notebook
 
     def get_notebook(self, notebook_id: str) -> Notebook:
         response = (
             self._client.table("notebooks")
-            .select("id, name")
+            .select("id, name, owner_id")
             .eq("id", notebook_id)
             .execute()
         )
         if not response.data:
             raise NotebookNotFoundError(f"Notebook '{notebook_id}' existiert nicht.")
-        row = response.data[0]
-        return Notebook(id=row["id"], name=row["name"])
+        return _to_notebook(response.data[0])
 
-    def list_notebooks(self) -> list[Notebook]:
-        response = (
-            self._client.table("notebooks").select("id, name").order("created_at").execute()
-        )
-        return [Notebook(id=row["id"], name=row["name"]) for row in response.data]
+    def list_notebooks(self, owner_id: str | None = None) -> list[Notebook]:
+        query = self._client.table("notebooks").select("id, name, owner_id")
+        # Owner-Filter IN der Query (nicht in Python): fremde Zeilen verlassen die DB nie.
+        query = query.eq("owner_id", owner_id) if owner_id else query.is_("owner_id", "null")
+        response = query.order("created_at").execute()
+        return [_to_notebook(row) for row in response.data]
 
     def delete_notebook(self, notebook_id: str) -> None:
         self.get_notebook(notebook_id)

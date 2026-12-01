@@ -39,6 +39,11 @@ class _Query:
         self._filters[column] = value
         return self
 
+    def is_(self, column, value):
+        assert value == "null"
+        self._filters[column] = None
+        return self
+
     def order(self, *_):
         return self
 
@@ -77,7 +82,30 @@ def test_create_notebook_inserts_row(repo, client):
     notebook = repo.create_notebook("Mein Notebook")
     table, op, payload, _ = client.calls[0]
     assert (table, op) == ("notebooks", "insert")
-    assert payload == {"id": notebook.id, "name": "Mein Notebook"}
+    assert payload == {"id": notebook.id, "name": "Mein Notebook", "owner_id": None}
+
+
+def test_create_notebook_persists_owner(repo, client):
+    notebook = repo.create_notebook("Privat", owner_id="user-a")
+    assert notebook.owner_id == "user-a"
+    assert client.calls[0][2]["owner_id"] == "user-a"
+
+
+def test_list_notebooks_filters_by_owner_in_query(repo, client):
+    client.rows["notebooks"] = [
+        {"id": "n1", "name": "A", "owner_id": "user-a"},
+        {"id": "n2", "name": "B", "owner_id": "user-b"},
+        {"id": "n3", "name": "Legacy", "owner_id": None},
+    ]
+    assert [n.id for n in repo.list_notebooks(owner_id="user-a")] == ["n1"]
+    assert [n.id for n in repo.list_notebooks()] == ["n3"]  # Auth aus: nur besitzerlose
+    # Filter steckt in der DB-Query, nicht im Python-Code danach
+    assert client.calls[0][3] == {"owner_id": "user-a"}
+
+
+def test_get_notebook_returns_owner(repo, client):
+    client.rows["notebooks"] = [{"id": "n1", "name": "A", "owner_id": "user-a"}]
+    assert repo.get_notebook("n1").owner_id == "user-a"
 
 
 def test_get_notebook_unknown_raises(repo):
