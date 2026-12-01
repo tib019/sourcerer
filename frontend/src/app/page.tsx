@@ -1,13 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AuthGate, UserMenu } from "@/components/AuthGate";
 import { ChatPanel } from "@/components/ChatPanel";
 import { SourcesPanel } from "@/components/SourcesPanel";
 import { StudioPanel } from "@/components/StudioPanel";
 import * as api from "@/lib/api";
 import type { ChatMessage, Citation, DocumentInfo, Notebook } from "@/lib/types";
 
-export default function Home() {
+export default function Page() {
+  return (
+    <AuthGate>
+      <Home />
+    </AuthGate>
+  );
+}
+
+function Home() {
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [notebook, setNotebook] = useState<Notebook | null>(null);
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
@@ -34,7 +43,12 @@ export default function Home() {
   );
 
   // Beim Laden: Notebooks holen, erstes aktivieren (oder eines anlegen).
+  // Guard: StrictMode ruft Effekte doppelt auf — ohne ihn legt ein neuer Nutzer
+  // parallel ZWEI Default-Notebooks an (beide sehen eine leere Liste).
+  const booted = useRef(false);
   useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
     (async () => {
       try {
         const existing = await api.listNotebooks();
@@ -43,7 +57,8 @@ export default function Home() {
           : [await api.createNotebook("Mein Notebook")];
         setNotebooks(list);
         await activateNotebook(list[0]);
-      } catch {
+      } catch (e) {
+        if (e instanceof api.UnauthorizedError) return; // AuthGate zeigt den Login
         setError(
           "Backend nicht erreichbar — läuft der RAG-Service? (uvicorn app.main:app)",
         );
@@ -222,6 +237,7 @@ export default function Home() {
           >
             🗑
           </button>
+          <UserMenu />
         </div>
       </header>
 

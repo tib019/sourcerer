@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "mermaid": "^11.16.0",
     "next": "^15.3.0",
     "react": "^19.0.0",

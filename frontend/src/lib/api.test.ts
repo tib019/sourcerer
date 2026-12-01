@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { askQuestion, createNotebook, uploadFile } from "./api";
+import {
+  askQuestion,
+  createNotebook,
+  deleteNotebook,
+  listNotebooks,
+  setTokenProvider,
+  setUnauthorizedHandler,
+  UnauthorizedError,
+  uploadFile,
+} from "./api";
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn().mockResolvedValue({
@@ -74,5 +83,51 @@ describe("api client", () => {
     });
     vi.stubGlobal("fetch", fn);
     await expect(askQuestion("n1", "Frage?")).rejects.toThrow("HTTP 500");
+  });
+});
+
+describe("api client — Auth (ADR-011)", () => {
+  afterEach(() => {
+    setTokenProvider(async () => null);
+    setUnauthorizedHandler(() => {});
+  });
+
+  it("hängt das Access-Token als Bearer-Header an und behält Content-Type", async () => {
+    setTokenProvider(async () => "tok-123");
+    const fetchMock = mockFetch(201, { id: "n1", name: "Test" });
+    await createNotebook("Test");
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers).toEqual({
+      "Content-Type": "application/json",
+      Authorization: "Bearer tok-123",
+    });
+  });
+
+  it("Upload mit Token: nur Authorization, kein Content-Type (multipart-Boundary)", async () => {
+    setTokenProvider(async () => "tok-123");
+    const fetchMock = mockFetch(201, {});
+    await uploadFile("n1", new File(["x"], "a.txt", { type: "text/plain" }));
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers).toEqual({ Authorization: "Bearer tok-123" });
+  });
+
+  it("401 wirft UnauthorizedError und ruft den Handler", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    mockFetch(401, { detail: "Sitzung abgelaufen — bitte neu anmelden." });
+
+    await expect(listNotebooks()).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("andere Fehler bleiben normale Errors (kein Logout)", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    mockFetch(404, { detail: "Notebook 'x' existiert nicht." });
+
+    await expect(deleteNotebook("x")).rejects.toThrow("existiert nicht");
+    expect(handler).not.toHaveBeenCalled();
   });
 });
