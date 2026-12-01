@@ -15,7 +15,7 @@ Diagramm: [deployment.md](deployment.md) (D6).
   [setup.md](setup.md); produktiv `SOURCERER_PROVIDERS=openai` + alle Keys.
 - **CORS:** `SOURCERER_CORS_ORIGINS` exakt auf die Vercel-Produktions-Domain(s)
   setzen — Änderungen greifen erst mit einem Redeploy.
-- **Health-Check:** `GET /health` → `{"status": "ok", "providers": "openai"}`.
+- **Health-Check:** `GET /health` → `{"status": "ok", "providers": "openai", "auth": "supabase"}`.
 
 ## Frontend (Vercel)
 
@@ -35,6 +35,31 @@ Diagramm: [deployment.md](deployment.md) (D6).
   den Namespace bzw. per Metadaten-Filter einzelne Dokumente.
 - Notebooks überleben Container-Neustarts (Metadaten in Supabase, Vektoren in
   Pinecone; der Prozess hält keinen Zustand).
+
+## OAuth (Supabase Auth)
+
+Einmalige Einrichtung ([ADR-011](adr/ADR-011-oauth-supabase-auth.md)):
+
+1. **Migration** `backend/migrations/001_notebook_owner.sql` im Supabase-SQL-Editor
+   ausführen (idempotent): `notebooks.owner_id` + Index.
+2. **GitHub-OAuth-App** (GitHub → Settings → Developer settings → OAuth Apps):
+   Callback-URL = `https://<projekt>.supabase.co/auth/v1/callback`. Client-ID und
+   Secret in Supabase unter *Authentication → Sign In / Providers → GitHub* eintragen.
+3. **Google** (Google Cloud Console → APIs & Services → Credentials → OAuth-Client
+   „Web“): gleiche Callback-URL als *Authorized redirect URI*, dann Client-ID und
+   Secret unter *Providers → Google* eintragen.
+4. **URL Configuration** (Supabase → Authentication → URL Configuration):
+   Site URL = `https://sourcerer-two.vercel.app`. Redirect URLs: Prod-Domain,
+   `http://localhost:3000` und bei Bedarf `https://*-<team>.vercel.app` für Previews.
+5. **Railway:** `SOURCERER_AUTH=supabase` setzen (`SUPABASE_URL` ist schon da).
+   Ein JWT-Secret ist nur bei Legacy-HS256-Projekten nötig.
+6. **Vercel:** `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Publishable
+   Key) setzen und **neu deployen**, weil die Werte zur Build-Zeit eingebacken werden.
+7. **Smoke-Test:** `GET /health` → `"auth": "supabase"`, `GET /notebooks` ohne Token
+   → 401, Login im Browser → eigenes Notebook erscheint.
+
+Reihenfolge beim Umschalten: erst Migration (1), dann Backend (5), dann Frontend (6).
+So existiert nie ein Frontend mit Login gegen ein Backend ohne `owner_id`-Spalte.
 
 ## Secrets-Regeln
 

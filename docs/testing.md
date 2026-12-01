@@ -32,4 +32,4 @@ offline, reproduzierbar und kostenfrei.
 Drei Jobs, rot = kein Merge: **backend** (ruff + pytest), **frontend**
 (tsc + Vitest + next build), **e2e** (Playwright gegen den echten lokalen Stack).
 
-Aktueller Stand: **123 pytest · 20 Vitest · 10 Playwright** — alle grün.
+Aktueller Stand: **149 pytest · 28 Vitest · 10 Playwright** — alle grün.

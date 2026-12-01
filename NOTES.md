@@ -61,7 +61,7 @@ Mathe- und E2E-Tests komplett offline und reproduzierbar in CI, ohne API-Kosten 
 
 - **Kein LangChain / Agent-Framework** — für RAG reicht eine explizite, lesbare Pipeline.
   Weniger Magie, mehr Kontrolle ([ADR-003](docs/adr/ADR-003-no-framework.md)).
-- **Kein Multi-User/Auth** — Demo-Scope. Produktion: Supabase Auth + Row Level Security.
+- ~~Kein Multi-User/Auth~~: **umgesetzt** als OAuth über Supabase Auth mit JWT-Prüfung und Ownership im Backend ([ADR-011](docs/adr/ADR-011-oauth-supabase-auth.md)).
 - **Kein Multi-Provider-UI** — aber LLM/Embeddings/Store hinter Interfaces → BYOM ist eine
   neue Klasse, kein Umbau ([ADR-006](docs/adr/ADR-006-provider-abstraction.md)).
 - **Kein Firebase** — Supabase deckt Storage + Metadaten ab; kein unbegründeter Plattform-Zoo.
@@ -83,12 +83,20 @@ Hochgeladene Dokumente sind untrusted Input → **Prompt-Injection-Risiko**. Ma�
    Zugriff ausschließlich server-seitig über den Service-Role-Key im Backend
    (Railway-Env); das Frontend spricht nie direkt mit Supabase, nur mit der FastAPI.
 
+6. **OAuth (ADR-011):** Login über Supabase Auth (GitHub/Google, PKCE). Das Backend
+   prüft jedes Access-Token selbst: Signatur (JWKS bzw. HS256), `exp`, `aud`, `iss`,
+   `sub`, und die Algorithmen sind gepinnt. Jeder Notebook-Endpoint hängt an der
+   `owned_notebook`-Dependency. Fremde IDs ergeben 404 statt 403, damit sich keine IDs
+   abfragen lassen. Mit Auth an kann niemand mehr anonym OpenAI-Kosten erzeugen.
+
 ## 6 · Produktions-Ausblick
 
 - **EU-Hosting**: Supabase läuft bereits in Frankfurt; offen: Pinecone-EU-Region und
   Azure OpenAI EU für die volle DSGVO-Story
 - **RLS: umgesetzt** (aktiv auf allen Tabellen, anon gesperrt, nur Service-Role
-  server-seitig — siehe §5). Offen für Multi-User: Supabase **Auth** + per-User-Policies
+  server-seitig, siehe §5). **Multi-User: umgesetzt** über Supabase Auth plus
+  Ownership im Backend (ADR-011). Offen: Pinecone-Namespaces bei Account-Löschung
+  per Auth-Webhook räumen, Rate-Limit pro Nutzer für LLM-Endpoints
 - **Monitoring:** in Produktion Langfuse für Kosten-/Qualitäts-Tracking der LLM-Calls
   (im Code: simples Token/Kosten-Logging pro Call, siehe `providers/llm.py`)
 - Word-Support (weiterer `TextExtractor`), mehrere Notebooks pro User

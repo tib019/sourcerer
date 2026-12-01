@@ -37,7 +37,9 @@ Leitsatz: „Der Sourcerer zaubert nicht — er belegt. Keine Antwort ohne Quell
 ### Bewusst NICHT im Scope (in NOTES.md dokumentieren!)
 - Kein LangChain / Agent-Framework — für RAG reicht eine explizite, lesbare Pipeline
   (weniger Magie, mehr Kontrolle)
-- Kein Multi-User/Auth-System (Demo-Scope; in NOTES: „Produktion: Supabase Auth + RLS")
+- ~~Kein Multi-User/Auth-System~~: **Scope-Änderung:** Das Projekt wird vom Bewerbungs-Demo zum
+  vollständigen Tool. OAuth-Login (GitHub/Google) über Supabase Auth, private Notebooks pro Nutzer,
+  siehe ADR-011. Der Offline-/Fake-Modus bleibt ohne Login lauffähig.
 - Kein Multi-Provider-UI — aber LLM-Zugriff hinter Interface abstrahiert (BYOM-fähig by design)
 - Kein Firebase (Supabase deckt Storage + Metadaten ab — kein unbegründeter Plattform-Zoo)
 

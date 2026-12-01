@@ -3,10 +3,17 @@
 Vollständige Referenz aller Endpoints. Interaktiv: `/docs` (Swagger UI) auf dem
 laufenden Backend. Alle Fehler haben die Form `{"detail": "<Meldung>"}`.
 
+**Auth ([ADR-011](adr/ADR-011-oauth-supabase-auth.md)):** Bei `SOURCERER_AUTH=supabase`
+braucht jeder Endpoint außer `/health` den Header
+`Authorization: Bearer <Supabase-Access-Token>`. Notebooks gehören dem Nutzer, der sie
+anlegt. Fremde Notebook-IDs verhalten sich wie unbekannte IDs (404). Bei
+`SOURCERER_AUTH=off` (Default) entfällt der Header.
+
 ## Fehlercodes (überall gleich gemappt)
 
 | Code | Bedeutung | Ausgelöst durch |
 |---|---|---|
+| 401 | `AuthenticationError` | Token fehlt, ist abgelaufen, falsch signiert, für ein anderes Projekt oder kein User-Token (Header `WWW-Authenticate: Bearer`) |
 | 400 | `UnsupportedFileTypeError` / `UrlNotAllowedError` | unbekannter Dateityp · URL-Schema ≠ http/https oder Ziel im internen Netz (SSRF-Block, [ADR-009](adr/ADR-009-url-import-ssrf.md)) |
 | 404 | `NotebookNotFoundError` / `DocumentNotFoundError` | unbekannte Notebook-/Dokument-ID (auch: Dokument gehört zu anderem Notebook) |
 | 413 | `FileTooLargeError` | Upload über dem Limit (Default 10 MB) |
@@ -17,8 +24,8 @@ laufenden Backend. Alle Fehler haben die Form `{"detail": "<Meldung>"}`.
 
 | Methode + Pfad | Request | Response |
 |---|---|---|
-| `POST /notebooks` | `{"name": str}` | `201 {"id", "name"}` |
-| `GET /notebooks` | – | `200 [{"id", "name"}]` |
+| `POST /notebooks` | `{"name": str}` | `201 {"id", "name"}`, gehört dem aufrufenden Nutzer |
+| `GET /notebooks` | – | `200 [{"id", "name"}]`, nur eigene |
 | `DELETE /notebooks/{id}` | – | `204` — löscht Metadaten (FK CASCADE) **und** Vektor-Namespace |
 | `POST /notebooks/{id}/reset` | – | `204` — alle Quellen weg, Notebook bleibt |
 
@@ -68,4 +75,5 @@ ungültige Referenzen werden serverseitig verworfen.
 
 | Methode + Pfad | Response |
 |---|---|
-| `GET /health` | `{"status": "ok", "providers": "fake"\|"openai"}` |
+| `GET /health` | `{"status": "ok", "providers": "fake"\|"openai", "auth": "off"\|"supabase"}`, öffentlich |
+| `GET /me` | `{"auth", "id", "email", "name", "avatar_url"}` aus dem verifizierten Token (`id: null` bei Auth aus) |

@@ -15,3 +15,4 @@ Konsequenzen. Reihenfolge = Entstehungsreihenfolge.
 | [ADR-008](ADR-008-audio-overview-tts.md) | Audio-Overview: TTS hinter Provider-Interface |
 | [ADR-009](ADR-009-url-import-ssrf.md) | URL-Import mit SSRF-Härtung |
 | [ADR-010](ADR-010-mindmap-fallback.md) | Mindmap: Server baut Mermaid, Client rendert mit Fallback |
+| [ADR-011](ADR-011-oauth-supabase-auth.md) | OAuth-Login (GitHub/Google) über Supabase Auth, JWT-Prüfung + Ownership im Backend |

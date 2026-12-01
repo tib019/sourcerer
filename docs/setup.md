@@ -38,8 +38,19 @@ OpenAI + Pinecone + Supabase.
 | `SOURCERER_MIN_SCORE` | Override für den Retrieval-Floor (Default siehe ADR-004) |
 | `SOURCERER_MAX_UPLOAD_BYTES` | Upload-Limit (Default 10 MB) |
 | `SOURCERER_CORS_ORIGINS` | erlaubte Frontend-Origins, kommagetrennt |
+| `SOURCERER_AUTH` | `off` (Default, Single-User-Demo) oder `supabase` (OAuth-Login Pflicht, [ADR-011](adr/ADR-011-oauth-supabase-auth.md)); braucht `SUPABASE_URL` |
+| `SUPABASE_JWT_SECRET` | nur Legacy-HS256-Projekte; leer = Public Keys via JWKS (empfohlen) |
 | `PORT` | Bind-Port des Backends (Railway injiziert; Default 8000) |
-| `NEXT_PUBLIC_API_URL` | (Frontend) URL des Backends — der einzige `NEXT_PUBLIC_`-Wert |
+| `NEXT_PUBLIC_API_URL` | (Frontend) URL des Backends |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | (Frontend) aktivieren den OAuth-Login; leer = Auth aus. Öffentliche Werte, kein Secret |
+| `NEXT_PUBLIC_AUTH_PROVIDERS` | (Frontend) Login-Buttons, Default `github,google` |
+
+## Mit OAuth-Login (lokal)
+
+1. Supabase einrichten wie in [operations.md → OAuth](operations.md#oauth-supabase-auth)
+   beschrieben, dabei `http://localhost:3000` als Redirect-URL eintragen.
+2. Backend: `SOURCERER_AUTH=supabase` + `SUPABASE_URL` (läuft auch mit `providers=fake`).
+3. Frontend: `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`.
 
 ## Tests ausführen
 

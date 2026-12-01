@@ -5,8 +5,15 @@ erDiagram
     NOTEBOOKS ||--o{ DOCUMENTS : "enthält"
     DOCUMENTS ||--o{ CHUNKS : "zerlegt in"
 
+    AUTH_USERS ||--o{ NOTEBOOKS : "besitzt"
+
+    AUTH_USERS {
+        uuid id PK "Supabase Auth (OAuth: GitHub/Google)"
+    }
+
     NOTEBOOKS {
         uuid id PK
+        uuid owner_id FK "auth.users, ON DELETE CASCADE; null = Auth aus"
         text name
         timestamptz created_at
     }
