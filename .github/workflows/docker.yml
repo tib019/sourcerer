@@ -1,0 +1,129 @@
+name: Docker-Image
+
+# Baut das Backend-Image EINMAL in CI und pusht es nach GHCR (ADR-012).
+# Hoster ziehen nur noch das fertige Image — kein langsamer Build beim Hoster.
+#
+# - main: erst wenn die CI grün ist (workflow_run) → bauen, Smoke-Test, pushen,
+#   optional Render-Deploy-Hook auslösen.
+# - andere Branches / PRs: nur bauen + Smoke-Test (nichts wird gepusht).
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    branches-ignore: [main]
+    paths: [backend/**, .github/workflows/docker.yml]
+  pull_request:
+    paths: [backend/**, .github/workflows/docker.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/sourcerer-backend
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    # Bei workflow_run nur, wenn die CI wirklich grün war.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Ziel festlegen (pushen nur von main)
+        id: meta
+        run: |
+          SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+          IMAGE="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=$IMAGE:sha-${SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_run" ] || \
+             { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; }; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "push=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Image bauen (Layer-Cache über GitHub Actions)
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          load: true
+          tags: sourcerer-backend:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-Test — Container startet und /health antwortet
+        run: |
+          docker run -d --name smoke -p 8000:8000 -e SOURCERER_PROVIDERS=fake sourcerer-backend:test
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then echo; break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8000/health | grep -q '"status":"ok"'
+          # läuft als Non-Root?
+          test "$(docker exec smoke id -u)" != "0"
+          docker rm -f smoke
+
+      - name: Bei GHCR anmelden
+        if: steps.meta.outputs.push == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pushen (latest + sha-Tag)
+        if: steps.meta.outputs.push == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:latest
+            ${{ steps.meta.outputs.sha_tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
+            org.opencontainers.image.description=Sourcerer RAG-Backend (FastAPI)
+          cache-from: type=gha
+
+      - name: Render-Deploy auslösen (nur wenn Secret gesetzt)
+        if: steps.meta.outputs.push == 'true'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          TAG: ${{ steps.meta.outputs.sha_tag }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "Kein RENDER_DEPLOY_HOOK_URL-Secret — Render-Deploy übersprungen."
+            exit 0
+          fi
+          IMG=$(python3 -c "import urllib.parse,os;print(urllib.parse.quote(os.environ['TAG'],safe=''))")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$HOOK&imgURL=$IMG")
+          echo "Render antwortete mit HTTP $code"
+          case "$code" in 200|202) ;; *) exit 1 ;; esac
+
+      - name: Zusammenfassung
+        run: |
+          {
+            echo "### Backend-Image"
+            if [ "${{ steps.meta.outputs.push }}" = "true" ]; then
+              echo "Gepusht: \`${{ steps.meta.outputs.image }}:latest\` und \`${{ steps.meta.outputs.sha_tag }}\`"
+            else
+              echo "Nur gebaut + Smoke-Test (kein Push außerhalb von main)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

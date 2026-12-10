@@ -17,6 +17,22 @@ Diagramm: [deployment.md](deployment.md) (D6).
   setzen — Änderungen greifen erst mit einem Redeploy.
 - **Health-Check:** `GET /health` → `{"status": "ok", "providers": "openai", "auth": "supabase"}`.
 
+## Backend als fertiges Image (GHCR → Render/Railway/…)
+
+[ADR-012](adr/ADR-012-prebuilt-docker-image.md): CI baut das Image nach jeder grünen
+CI auf `main` und pusht `ghcr.io/tib019/sourcerer-backend:latest` + `:sha-<commit>`.
+
+- **Einmalig:** GitHub → Profil → *Packages* → `sourcerer-backend` → *Package settings*
+  → Visibility **Public**. Sonst braucht der Hoster Registry-Credentials.
+- **Render:** *New → Blueprint →* dieses Repo. `render.yaml` legt den Service an
+  (Frankfurt, `/health`) und fragt die Secrets ab. Danach die *Deploy Hook URL* des
+  Service als GitHub-Secret `RENDER_DEPLOY_HOOK_URL` speichern, dann deployt jeder
+  grüne `main`-Build automatisch genau seinen `sha`-Tag.
+- **Railway:** Service → *Settings → Source → Docker Image* →
+  `ghcr.io/tib019/sourcerer-backend:latest`. Neues Image per *Redeploy*.
+- **Rollback:** einen älteren Tag `:sha-<commit>` deployen.
+- **Lokal:** `docker compose up --build` (Offline-Modus ohne `.env`).
+
 ## Frontend (Vercel)
 
 - Projekt-Root ist `frontend/`; Deploy per `vercel deploy --prod`.

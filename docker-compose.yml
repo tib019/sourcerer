@@ -1,0 +1,15 @@
+# Backend lokal per Docker — ohne Python-Setup.
+#   docker compose up --build        # aus dem lokalen Code bauen
+#   docker compose pull && docker compose up   # fertiges Image aus GHCR (ADR-012)
+# Ohne backend/.env läuft der Offline-Modus (Fake-Provider, kein Login).
+services:
+  backend:
+    image: ghcr.io/tib019/sourcerer-backend:latest
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      SOURCERER_PROVIDERS: ${SOURCERER_PROVIDERS:-fake}
+    env_file:
+      - path: backend/.env
+        required: false

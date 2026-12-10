@@ -1,0 +1,13 @@
+# Build-Kontext klein halten: nur requirements + app/ gehören ins Image.
+# Ohne das schiebt jeder Build die komplette .venv (Hunderte MB) zum Builder.
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+tests
+scripts
+migrations
+.env
+.env.*
+!.env.example
