@@ -49,5 +49,5 @@ flowchart TB
   (Start, `/health`, läuft nicht als root) und pusht es nach GHCR. Hoster ziehen nur
   noch das Image; mit gesetztem Secret `RENDER_DEPLOY_HOOK_URL` deployt Render
   automatisch genau den `sha`-Tag. Details: [operations.md](operations.md).
-- **Keep-Alive:** Eine Action fragt alle 3 Tage Supabase an und prüft `/health`,
+- **Keep-Alive:** Eine Action fragt täglich Supabase an und prüft `/health`,
   damit das Free-Projekt nicht pausiert.

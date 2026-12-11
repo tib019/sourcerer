@@ -1,13 +1,14 @@
 name: Keep-alive
 
 # Supabase pausiert Free-Projekte nach ~7 Tagen ohne Aktivität — dann ist die
-# Live-Demo tot. Alle 3 Tage eine echte DB-Abfrage + Backend-Health halten beides wach.
+# Live-Demo tot. Taeglich eine echte DB-Abfrage + Backend-Health halten beides wach
+# (alle 3 Tage reichte nicht: Projekt pausierte am 11.12. trotzdem wieder).
 # Der Publishable Key ist öffentlich (steht auch im Frontend-Bundle); RLS sperrt
 # jeden Datenzugriff, die Abfrage liefert [] — sie zählt aber als DB-Aktivität.
 
 on:
   schedule:
-    - cron: "17 5 */3 * *"
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
 jobs:
