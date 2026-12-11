@@ -22,11 +22,29 @@ Antwort → Studio → Audio) funktioniert offline, ohne Keys, ohne Kosten.
 setzen. Die Composition Root ([app/main.py](../backend/app/main.py)) wählt dann
 OpenAI + Pinecone + Supabase.
 
+## Selbst gehostet (ollama-Modus)
+
+Komplett ohne Cloud-Keys, kein Request verlässt den Rechner ([ADR-013](adr/ADR-013-self-hosted-models-ollama.md)):
+
+```bash
+ollama pull qwen2.5:7b && ollama pull bge-m3      # einmalig, ~5 GB
+SOURCERER_PROVIDERS=ollama uvicorn app.main:app --port 8000
+```
+
+Vektoren und Metadaten liegen in diesem Modus in-memory (Neustart = Daten weg).
+Modelle vergleichen, auf demselben Golden-Set wie die Tests:
+
+```bash
+python scripts/compare_models.py ollama:qwen2.5:7b ollama:llama3.1:8b openai
+```
+
 ## Env-Variablen (nur Namen — Werte gehören NIE ins Repo)
 
 | Variable | Beschreibung |
 |---|---|
-| `SOURCERER_PROVIDERS` | `fake` (Default, offline) oder `openai` |
+| `SOURCERER_PROVIDERS` | `fake` (Default, offline), `openai` oder `ollama` (selbst gehostet) |
+| `OLLAMA_URL` | Ollama-Server (Default `http://localhost:11434`) — nur ollama-Modus |
+| `OLLAMA_CHAT_MODEL` / `OLLAMA_EMBED_MODEL` | lokale Modelle (Default `qwen2.5:7b` / `bge-m3`) |
 | `OPENAI_API_KEY` | OpenAI (Chat GPT-4o, Embeddings, TTS) — nur openai-Modus |
 | `PINECONE_API_KEY` | Pinecone-Vektor-Index — nur openai-Modus |
 | `PINECONE_INDEX` | Indexname (Default `sourcerer`; dim 1536, metric cosine) |

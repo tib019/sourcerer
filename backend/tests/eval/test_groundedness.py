@@ -116,3 +116,48 @@ class TestWithRealOpenAI:
         answer = real_pipeline.answer(case["question"], NOTEBOOK)
         assert NO_ANSWER in answer.text
         assert answer.citations == []
+
+
+@pytest.mark.skipif(
+    not os.environ.get("SOURCERER_EVAL_OLLAMA"),
+    reason="lokaler LLM-Eval nur mit laufendem Ollama + SOURCERER_EVAL_OLLAMA=1",
+)
+class TestWithOllama:
+    """Gleicher Golden-Set gegen selbst gehostete Modelle (ADR-013) — opt-in.
+
+    Modelle über OLLAMA_CHAT_MODEL / OLLAMA_EMBED_MODEL, Server über OLLAMA_URL.
+    Für Zahlen statt Pass/Fail: scripts/compare_models.py.
+    """
+
+    @pytest.fixture(scope="class")
+    def local_pipeline(self) -> RAGPipeline:
+        from app.config import Settings
+        from app.providers.ollama import OllamaChat, OllamaClient, OllamaEmbeddings
+
+        settings = Settings()
+        client = OllamaClient(base_url=settings.ollama_url)
+        return _build_pipeline(
+            OllamaEmbeddings(client, model=settings.ollama_embed_model),
+            OllamaChat(client, model=settings.ollama_chat_model),
+        )
+
+    @pytest.mark.parametrize(
+        "case",
+        GOLDEN["answerable"],
+        ids=[c["question"][:40] for c in GOLDEN["answerable"]],
+    )
+    def test_grounded(self, local_pipeline: RAGPipeline, case: dict):
+        answer = local_pipeline.answer(case["question"], NOTEBOOK)
+        assert answer.citations
+        cited = " ".join(c.text for c in answer.citations)
+        assert case["expected_in_citation"] in cited
+
+    @pytest.mark.parametrize(
+        "case",
+        GOLDEN["unanswerable"],
+        ids=[c["question"][:40] for c in GOLDEN["unanswerable"]],
+    )
+    def test_honest(self, local_pipeline: RAGPipeline, case: dict):
+        answer = local_pipeline.answer(case["question"], NOTEBOOK)
+        assert NO_ANSWER in answer.text
+        assert answer.citations == []

@@ -19,6 +19,7 @@ anlegt. Fremde Notebook-IDs verhalten sich wie unbekannte IDs (404). Bei
 | 413 | `FileTooLargeError` | Upload über dem Limit (Default 10 MB) |
 | 422 | `EmptyDocumentError` / `UrlFetchFailedError` | kein extrahierbarer Text · leeres Notebook für Generatoren · URL: HTTP-Fehler, falscher Content-Type, > 5 MB |
 | 502 | `GenerationError` | LLM lieferte kein schema-konformes JSON (Studio) |
+| 503 | `ProviderUnavailableError` | Modell-Server (Ollama) nicht erreichbar, Modell nicht geladen oder Antwort unbrauchbar ([ADR-013](adr/ADR-013-self-hosted-models-ollama.md)) |
 
 ## Notebooks
 
