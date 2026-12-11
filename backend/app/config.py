@@ -34,6 +34,16 @@ class Settings:
     pinecone_index: str = field(
         default_factory=lambda: os.environ.get("PINECONE_INDEX", "sourcerer")
     )
+    # Selbst gehostete Modelle (ADR-013) — nur relevant bei SOURCERER_PROVIDERS=ollama
+    ollama_url: str = field(
+        default_factory=lambda: os.environ.get("OLLAMA_URL", "http://localhost:11434")
+    )
+    ollama_chat_model: str = field(
+        default_factory=lambda: os.environ.get("OLLAMA_CHAT_MODEL", "qwen2.5:7b")
+    )
+    ollama_embed_model: str = field(
+        default_factory=lambda: os.environ.get("OLLAMA_EMBED_MODEL", "bge-m3")
+    )
     supabase_url: str = field(default_factory=lambda: os.environ.get("SUPABASE_URL", ""))
     supabase_key: str = field(default_factory=lambda: os.environ.get("SUPABASE_KEY", ""))
     # Auth (ADR-011): "off" = Single-User-Demo/offline, "supabase" = OAuth via Supabase Auth
@@ -69,11 +79,18 @@ class Settings:
     def min_score(self) -> float:
         if self.min_score_override is not None:
             return self.min_score_override
-        return OPENAI_MIN_SCORE if self.providers == "openai" else FAKE_MIN_SCORE
+        # Echte Embedding-Modelle (OpenAI wie lokal) teilen die Lehre aus ADR-004:
+        # die Schwelle ist nur ein Rausch-Floor.
+        return FAKE_MIN_SCORE if self.providers == "fake" else OPENAI_MIN_SCORE
 
     def validate(self) -> None:
-        if self.providers not in ("fake", "openai"):
-            raise ValueError("SOURCERER_PROVIDERS muss 'fake' oder 'openai' sein")
+        if self.providers not in ("fake", "openai", "ollama"):
+            raise ValueError("SOURCERER_PROVIDERS muss 'fake', 'openai' oder 'ollama' sein")
+        if self.providers == "ollama":
+            if not self.ollama_url.startswith(("http://", "https://")):
+                raise ValueError("OLLAMA_URL muss mit http:// oder https:// beginnen")
+            if not (self.ollama_chat_model and self.ollama_embed_model):
+                raise ValueError("OLLAMA_CHAT_MODEL und OLLAMA_EMBED_MODEL dürfen nicht leer sein")
         if self.auth not in ("off", "supabase"):
             raise ValueError("SOURCERER_AUTH muss 'off' oder 'supabase' sein")
         if self.auth == "supabase" and not self.supabase_url:

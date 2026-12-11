@@ -17,3 +17,4 @@ Konsequenzen. Reihenfolge = Entstehungsreihenfolge.
 | [ADR-010](ADR-010-mindmap-fallback.md) | Mindmap: Server baut Mermaid, Client rendert mit Fallback |
 | [ADR-011](ADR-011-oauth-supabase-auth.md) | OAuth-Login (GitHub/Google) über Supabase Auth, JWT-Prüfung + Ownership im Backend |
 | [ADR-012](ADR-012-prebuilt-docker-image.md) | Backend als fertiges Docker-Image aus CI (GHCR), Hoster ziehen nur noch das Image |
+| [ADR-013](ADR-013-self-hosted-models-ollama.md) | Selbst gehostete Modelle über Ollama + Modellvergleich auf dem Golden-Set |

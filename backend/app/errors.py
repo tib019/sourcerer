@@ -37,5 +37,9 @@ class DocumentNotFoundError(SourcererError):
     """Unbekannte Dokument-ID (oder Dokument gehört zu einem anderen Notebook)."""
 
 
+class ProviderUnavailableError(SourcererError):
+    """Modell-Server (z. B. selbst gehostetes Ollama) nicht erreichbar oder Antwort unbrauchbar."""
+
+
 class AuthenticationError(SourcererError):
     """Kein, abgelaufenes oder ungültiges Zugangstoken (→ 401)."""

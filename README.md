@@ -11,7 +11,7 @@ Quellen** — mit klickbaren Zitaten, die auf die Original-Textstelle zeigen.
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 ![Node 22](https://img.shields.io/badge/node-22-brightgreen.svg)
-![Tests: 187](https://img.shields.io/badge/tests-187%20passing-success.svg)
+![Tests: 206](https://img.shields.io/badge/tests-206%20passing-success.svg)
 
 ### Demo
 
@@ -69,7 +69,7 @@ dank deterministischer Fake-Provider ohne Keys, ohne Netz, ohne Kosten.
 | Vektor-DB | Pinecone (Interface: austauschbar; fake-Modus: In-Memory) | Produktionserfahrung |
 | Notebook-/Dokument-Metadaten | Supabase Postgres (openai-Modus; fake-Modus: In-Memory) | persistent über Neustarts, EU-Region |
 | Auth | Supabase Auth: OAuth GitHub/Google (PKCE), JWT-Prüfung im Backend (PyJWT, JWKS) | schon im Stack, kein Passwort-Handling, EU-Region |
-| LLM | OpenAI GPT-4o + text-embedding-3-small, hinter Provider-Interface | BYOM-ready |
+| LLM | OpenAI GPT-4o + text-embedding-3-small **oder selbst gehostet über Ollama** (qwen2.5, bge-m3), hinter Provider-Interface | Anbieterunabhängig ([ADR-013](docs/adr/ADR-013-self-hosted-models-ollama.md)) |
 | TTS | OpenAI tts-1, hinter `TTSProvider`-Interface | ein API-Call, kein neues System |
 | CI/CD | GitHub Actions | Regression bei jedem Push |
 
@@ -127,6 +127,9 @@ Ohne API-Keys startet das Backend mit **deterministischen Fake-Providern**
 (`SOURCERER_PROVIDERS=fake`) — der komplette Flow inkl. Zitaten funktioniert offline,
 Metadaten liegen dann in-memory. Mit `SOURCERER_PROVIDERS=openai` + Keys laufen
 OpenAI + Pinecone + Supabase (Notebooks/Dokumente überleben Neustarts).
+Mit `SOURCERER_PROVIDERS=ollama` laufen Embeddings und Antworten **selbst gehostet**
+über Ollama — ohne Cloud-Keys; Modellvergleich per `scripts/compare_models.py`
+([ADR-013](docs/adr/ADR-013-self-hosted-models-ollama.md)).
 
 ### Frontend
 
@@ -172,8 +175,8 @@ Vollständige Referenz mit Request/Response-Formen und Fehlercodes:
 | Unit (TS) | `cd frontend && npm test` | Zitat-Parsing/-Rendering, API-Client |
 | E2E | `cd e2e && npx playwright test` | Upload → Frage → zitierte Antwort → Zitat-Klick · Quellen löschen · Notebook-Isolation · Studio |
 
-Alle Ebenen laufen in CI bei jedem Push — aktuell **187 Tests**
-(149 pytest + 28 Vitest + 10 Playwright). Details: [docs/testing.md](docs/testing.md)
+Alle Ebenen laufen in CI bei jedem Push — aktuell **206 Tests**
+(168 pytest + 28 Vitest + 10 Playwright). Details: [docs/testing.md](docs/testing.md)
 
 ## Sicherheit
 

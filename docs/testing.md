@@ -10,9 +10,9 @@ offline, reproduzierbar und kostenfrei.
 
 | Ebene | Werkzeug | Was konkret abgesichert wird |
 |---|---|---|
-| **Unit (Python)** | pytest | Chunking-Grenzen (leeres Doc, 1 Satz, Riesen-Satz), Extraktion (generiertes PDF-Fixture), Zitat-Mapping (inkl. verworfener `[99]`-Halluzinationen), Orphan-Schutz (Ingest-Rollback, Delete räumt Vektoren), Studio-Schemata, SSRF-Blockliste (gemockt, kein Netz) |
+| **Unit (Python)** | pytest | Chunking-Grenzen (leeres Doc, 1 Satz, Riesen-Satz), Extraktion (generiertes PDF-Fixture), Zitat-Mapping (inkl. verworfener `[99]`-Halluzinationen), Orphan-Schutz (Ingest-Rollback, Delete räumt Vektoren), Studio-Schemata, SSRF-Blockliste (gemockt, kein Netz), Ollama-Vertrag (Request-Form, Fehlerbilder → 503, gegen `httpx.MockTransport`) |
 | **Retrieval-Mathematik** | pytest | handgerechnete Cosine-Similarity, exakte Top-k-Reihenfolge mit festen Vektoren, Chunk-Overlap-Arithmetik Token für Token |
-| **Groundedness-Eval** | pytest + Golden-Set | 8 beantwortbare + 2 unbeantwortbare Fragen auf festem Testdokument: zitierte Chunks enthalten die Antwort wirklich; ohne Quelle antwortet das System ehrlich. Opt-in gegen echte OpenAI-Provider (`SOURCERER_EVAL_OPENAI=1`) |
+| **Groundedness-Eval** | pytest + Golden-Set | 8 beantwortbare + 2 unbeantwortbare Fragen auf festem Testdokument: zitierte Chunks enthalten die Antwort wirklich; ohne Quelle antwortet das System ehrlich. Opt-in gegen echte OpenAI-Provider (`SOURCERER_EVAL_OPENAI=1`) oder selbst gehostete Ollama-Modelle (`SOURCERER_EVAL_OLLAMA=1`); Zahlen statt Pass/Fail: `scripts/compare_models.py` |
 | **Unit (TS)** | Vitest | Zitat-Parsing, API-Client (inkl. Fehlerdurchreichung), Paste-Validierung, Mermaid-Fallback |
 | **E2E** | Playwright | startet Backend (fake) + Frontend selbst: Kern-Flow mit Zitat-Klick, Quellen löschen (persistent nach Reload), Notebook-Isolation, Studio (Bericht/Karten/Quiz/Mindmap), Startfragen-Chips, Empty-States |
 
@@ -32,4 +32,4 @@ offline, reproduzierbar und kostenfrei.
 Drei Jobs, rot = kein Merge: **backend** (ruff + pytest), **frontend**
 (tsc + Vitest + next build), **e2e** (Playwright gegen den echten lokalen Stack).
 
-Aktueller Stand: **149 pytest · 28 Vitest · 10 Playwright** — alle grün.
+Aktueller Stand: **168 pytest · 28 Vitest · 10 Playwright** — alle grün.

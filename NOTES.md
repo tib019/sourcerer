@@ -62,6 +62,7 @@ Mathe- und E2E-Tests komplett offline und reproduzierbar in CI, ohne API-Kosten 
 - **Kein LangChain / Agent-Framework** — für RAG reicht eine explizite, lesbare Pipeline.
   Weniger Magie, mehr Kontrolle ([ADR-003](docs/adr/ADR-003-no-framework.md)).
 - ~~Kein Multi-User/Auth~~: **umgesetzt** als OAuth über Supabase Auth mit JWT-Prüfung und Ownership im Backend ([ADR-011](docs/adr/ADR-011-oauth-supabase-auth.md)).
+- **Selbst gehostete Modelle:** umgesetzt als `SOURCERER_PROVIDERS=ollama` — der Beweis, dass die Interfaces tragen ([ADR-013](docs/adr/ADR-013-self-hosted-models-ollama.md)).
 - **Kein Multi-Provider-UI** — aber LLM/Embeddings/Store hinter Interfaces → BYOM ist eine
   neue Klasse, kein Umbau ([ADR-006](docs/adr/ADR-006-provider-abstraction.md)).
 - **Kein Firebase** — Supabase deckt Storage + Metadaten ab; kein unbegründeter Plattform-Zoo.

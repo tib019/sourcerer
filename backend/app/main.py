@@ -25,6 +25,7 @@ from app.errors import (
     FileTooLargeError,
     GenerationError,
     NotebookNotFoundError,
+    ProviderUnavailableError,
     UnsupportedFileTypeError,
     UrlFetchFailedError,
     UrlNotAllowedError,
@@ -35,6 +36,7 @@ from app.ingest.ingestor import MEDIA_TYPE_PDF, MEDIA_TYPE_TEXT, DocumentIngesto
 from app.ingest.url_fetcher import WebPageFetcher
 from app.providers.embeddings import FakeEmbeddings, OpenAIEmbeddings
 from app.providers.llm import FakeLLM, OpenAIChat
+from app.providers.ollama import OllamaChat, OllamaClient, OllamaEmbeddings
 from app.providers.tts import FakeTTS, OpenAITTS
 from app.providers.vector_store import InMemoryVectorStore, PineconeStore
 from app.rag.audio_overview import AudioOverviewService
@@ -151,6 +153,16 @@ def create_app(
         repository = SupabaseNotebookRepository(
             create_supabase_client(settings.supabase_url, settings.supabase_key)
         )
+    elif settings.providers == "ollama":
+        # Komplett selbst gehostet (ADR-013): kein Request verlässt die eigene
+        # Infrastruktur. Vektoren/Metadaten bewusst In-Memory — der persistente
+        # Schritt ist ein pgvector-VectorStore (siehe ADR-013, Konsequenzen).
+        ollama = OllamaClient(base_url=settings.ollama_url)
+        embedder = OllamaEmbeddings(ollama, model=settings.ollama_embed_model)
+        store = InMemoryVectorStore()
+        llm = OllamaChat(ollama, model=settings.ollama_chat_model)
+        tts = FakeTTS()
+        repository = InMemoryNotebookRepository()
     else:
         embedder = FakeEmbeddings()
         store = InMemoryVectorStore()
@@ -445,6 +457,7 @@ def _register_error_handlers(app: FastAPI) -> None:
         (NotebookNotFoundError, 404),
         (DocumentNotFoundError, 404),
         (GenerationError, 502),
+        (ProviderUnavailableError, 503),
         (UrlNotAllowedError, 400),
         (UrlFetchFailedError, 422),
     ):
