@@ -160,7 +160,7 @@ Vollständige Referenz mit Request/Response-Formen und Fehlercodes:
 | [docs/setup.md](docs/setup.md) | lokal starten (fake/openai), Env-Tabelle, Layout |
 | [docs/operations.md](docs/operations.md) | Railway/Vercel-Betrieb, Datenhaltung, Secrets-Regeln |
 | [docs/testing.md](docs/testing.md) | Teststrategie, Golden-Set-Eval, CI |
-| [docs/adr/](docs/adr/README.md) | alle 11 Architecture Decision Records |
+| [docs/adr/](docs/adr/README.md) | alle 12 Architecture Decision Records |
 
 ## Tests
 
@@ -188,6 +188,16 @@ Hochgeladene Dokumente sind **untrusted Input** → Prompt-Injection-Risiko. Ma�
   ([ADR-011](docs/adr/ADR-011-oauth-supabase-auth.md))
 
 Details: [NOTES.md](NOTES.md) · [ADR-005](docs/adr/ADR-005-citation-format.md)
+
+## Docker
+
+```bash
+docker compose up --build      # Backend lokal, offline (Fake-Provider)
+```
+
+CI veröffentlicht das Backend als fertiges Image `ghcr.io/tib019/sourcerer-backend`.
+Render, Railway oder Fly.io ziehen es ohne eigenen Build
+([ADR-012](docs/adr/ADR-012-prebuilt-docker-image.md), Blueprint: `render.yaml`).
 
 ## Live-Demo
 

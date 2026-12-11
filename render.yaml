@@ -1,0 +1,29 @@
+# Render-Blueprint: Backend aus dem fertigen GHCR-Image (ADR-012) — kein Build bei Render.
+# Einrichten: Render-Dashboard → New → Blueprint → dieses Repo wählen.
+# Secrets (sync: false) fragt Render beim ersten Anlegen ab.
+services:
+  - type: web
+    name: sourcerer-backend
+    runtime: image
+    image:
+      url: ghcr.io/tib019/sourcerer-backend:latest
+    region: frankfurt          # EU, nah an Supabase (eu-central-1)
+    plan: starter              # "free" schläft nach ~15 min ein → für Live-Demos ungeeignet
+    healthCheckPath: /health
+    envVars:
+      - key: SOURCERER_PROVIDERS
+        value: openai
+      - key: SOURCERER_AUTH
+        value: supabase
+      - key: SUPABASE_URL
+        value: https://bskhhcaiycpmhhqkxgry.supabase.co
+      - key: PINECONE_INDEX
+        value: sourcerer
+      - key: SOURCERER_CORS_ORIGINS
+        value: https://sourcerer-two.vercel.app
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: SUPABASE_KEY      # Service-Role-Key
+        sync: false
