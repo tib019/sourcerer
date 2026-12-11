@@ -40,7 +40,9 @@ Leitsatz: „Der Sourcerer zaubert nicht — er belegt. Keine Antwort ohne Quell
 - ~~Kein Multi-User/Auth-System~~: **Scope-Änderung:** Das Projekt wird vom Bewerbungs-Demo zum
   vollständigen Tool. OAuth-Login (GitHub/Google) über Supabase Auth, private Notebooks pro Nutzer,
   siehe ADR-011. Der Offline-/Fake-Modus bleibt ohne Login lauffähig.
-- Kein Multi-Provider-UI — aber LLM-Zugriff hinter Interface abstrahiert (BYOM-fähig by design)
+- Kein Multi-Provider-UI — aber LLM-Zugriff hinter Interface abstrahiert (BYOM-fähig by design).
+  **Scope-Erweiterung:** selbst gehostete Modelle über Ollama als dritter Provider-Modus
+  (ADR-013) und das Backend als fertiges Docker-Image aus CI (ADR-012).
 - Kein Firebase (Supabase deckt Storage + Metadaten ab — kein unbegründeter Plattform-Zoo)
 
 ---
@@ -123,6 +125,10 @@ Format je ADR: Kontext → Entscheidung → Alternativen → Konsequenzen (kurz,
 6. **ADR-006:** Provider-Abstraktion (ein Interface, OpenAI implementiert — BYOM-ready)
 7. **ADR-007:** OOP-Design im RAG-Kern (Klassen + ABCs + DI statt prozeduralem Skript —
    Testbarkeit & Austauschbarkeit)
+
+Später ergänzt (Index: `docs/adr/README.md`): ADR-008 Audio-Overview, ADR-009 SSRF-gehärteter
+URL-Import, ADR-010 Mindmap-Fallback, ADR-011 OAuth, ADR-012 Docker-Image aus CI,
+ADR-013 selbst gehostete Modelle über Ollama.
 
 ---
 

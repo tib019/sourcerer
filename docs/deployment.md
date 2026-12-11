@@ -5,7 +5,11 @@ flowchart TB
     subgraph GH["GitHub"]
         REPO[Repo tib019/sourcerer]
         CI["Actions: lint → alle Testebenen<br/>(rot = kein Merge)"]
+        IMG["Docker-Workflow: Build + Smoke-Test<br/>(non-root, /health)"]
+        GHCR[("GHCR<br/>sourcerer-backend:latest · :sha-…")]
         REPO --> CI
+        CI -->|"grün auf main"| IMG
+        IMG --> GHCR
     end
 
     subgraph Vercel
@@ -26,6 +30,7 @@ flowchart TB
     CI -.->|"Gate: erst grün, dann deployen"| CLI
     CLI --> FE
     CLI --> BE
+    GHCR -. "Image-Pull (Railway/Render, ADR-012)" .-> BE
     Browser((Browser)) -- HTTPS --> FE
     FE -- "HTTPS REST" --> BE
     BE --> PC
@@ -38,4 +43,11 @@ flowchart TB
 - **CORS:** Backend erlaubt genau den Vercel-Origin.
 - **CI-Gate:** Lint + alle Testebenen (unit, math, eval, TS-unit, E2E) laufen bei jedem
   Push. Deploys erfolgen manuell per CLI (`railway up`, `vercel deploy --prod`) —
-  Regel: nur bei grünem `main` (Auto-Deploy wäre der nächste Ausbauschritt).
+  Regel: nur bei grünem `main`.
+- **Fertiges Image** ([ADR-012](adr/ADR-012-prebuilt-docker-image.md)): Nach grüner CI
+  auf `main` baut ein eigener Workflow das Backend-Image, testet den Container
+  (Start, `/health`, läuft nicht als root) und pusht es nach GHCR. Hoster ziehen nur
+  noch das Image; mit gesetztem Secret `RENDER_DEPLOY_HOOK_URL` deployt Render
+  automatisch genau den `sha`-Tag. Details: [operations.md](operations.md).
+- **Keep-Alive:** Eine Action fragt alle 3 Tage Supabase an und prüft `/health`,
+  damit das Free-Projekt nicht pausiert.

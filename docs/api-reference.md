@@ -76,5 +76,5 @@ ungültige Referenzen werden serverseitig verworfen.
 
 | Methode + Pfad | Response |
 |---|---|
-| `GET /health` | `{"status": "ok", "providers": "fake"\|"openai", "auth": "off"\|"supabase"}`, öffentlich |
+| `GET /health` | `{"status": "ok", "providers": "fake"\|"openai"\|"ollama", "auth": "off"\|"supabase"}`, öffentlich |
 | `GET /me` | `{"auth", "id", "email", "name", "avatar_url"}` aus dem verifizierten Token (`id: null` bei Auth aus) |

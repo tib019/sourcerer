@@ -33,6 +33,7 @@ classDiagram
     }
     class OpenAIEmbeddings
     class FakeEmbeddings
+    class OllamaEmbeddings
 
     class VectorStore {
         <<abstract>>
@@ -68,6 +69,11 @@ classDiagram
     }
     class OpenAIChat
     class FakeLLM
+    class OllamaChat
+    class OllamaClient {
+        -base_url
+        +post(path, payload) dict
+    }
 
     class CitationMapper {
         +map(answer_text, chunks) ChatAnswer
@@ -110,6 +116,10 @@ classDiagram
     VectorStore <|-- InMemoryVectorStore
     LLMProvider <|-- OpenAIChat
     LLMProvider <|-- FakeLLM
+    EmbeddingProvider <|-- OllamaEmbeddings
+    LLMProvider <|-- OllamaChat
+    OllamaEmbeddings o-- OllamaClient
+    OllamaChat o-- OllamaClient
 
     DocumentIngestor o-- TextExtractor
     DocumentIngestor o-- Chunker
@@ -133,4 +143,5 @@ classDiagram
 
 Alle Abhängigkeiten werden per Konstruktor injiziert; die Komposition passiert an genau
 einer Stelle (`app/main.py`, Composition Root). Fakes implementieren dieselben ABCs —
-Tests brauchen kein Patching.
+Tests brauchen kein Patching. Die Ollama-Klassen ([ADR-013](adr/ADR-013-self-hosted-models-ollama.md))
+teilen sich einen `OllamaClient`, dessen `httpx.Client` in Tests durch `MockTransport` ersetzt wird.

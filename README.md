@@ -103,11 +103,15 @@ sourcerer/
     app/
       ingest/          # extract, chunk, ingestor, url_fetcher (SSRF-Guard)
       rag/             # retriever, prompt, citations, pipeline, studio, audio_overview
-      providers/       # Embedding/LLM/VectorStore/TTS-Interfaces + Implementierungen
+      providers/       # Embedding/LLM/VectorStore/TTS-Interfaces + OpenAI/Ollama/Fake
+    scripts/           # Kalibrierung, Modellvergleich (compare_models.py)
     tests/             # pytest: unit/, math/, eval/ (Groundedness-Golden-Set)
+    Dockerfile         # non-root, HEALTHCHECK (ADR-012)
   e2e/                 # Playwright
   docs/                # ADRs + 6 Diagramme (Mermaid)
-  .github/workflows/   # CI
+  .github/workflows/   # CI, Docker-Image (GHCR), Keep-Alive
+  docker-compose.yml   # Backend lokal per Docker
+  render.yaml          # Render-Blueprint (fertiges Image)
 ```
 
 ## Setup
@@ -160,10 +164,10 @@ Vollständige Referenz mit Request/Response-Formen und Fehlercodes:
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Komponenten + Datenfluss (D1) |
 | [docs/api-reference.md](docs/api-reference.md) | alle Endpoints, Schemas, Fehlercodes |
-| [docs/setup.md](docs/setup.md) | lokal starten (fake/openai), Env-Tabelle, Layout |
-| [docs/operations.md](docs/operations.md) | Railway/Vercel-Betrieb, Datenhaltung, Secrets-Regeln |
+| [docs/setup.md](docs/setup.md) | lokal starten (fake/openai/ollama), Env-Tabelle, Layout |
+| [docs/operations.md](docs/operations.md) | Railway/Vercel-Betrieb, Docker-Image (GHCR), Datenhaltung, Secrets-Regeln |
 | [docs/testing.md](docs/testing.md) | Teststrategie, Golden-Set-Eval, CI |
-| [docs/adr/](docs/adr/README.md) | alle 12 Architecture Decision Records |
+| [docs/adr/](docs/adr/README.md) | alle 13 Architecture Decision Records |
 
 ## Tests
 
@@ -175,7 +179,7 @@ Vollständige Referenz mit Request/Response-Formen und Fehlercodes:
 | Unit (TS) | `cd frontend && npm test` | Zitat-Parsing/-Rendering, API-Client |
 | E2E | `cd e2e && npx playwright test` | Upload → Frage → zitierte Antwort → Zitat-Klick · Quellen löschen · Notebook-Isolation · Studio |
 
-Alle Ebenen laufen in CI bei jedem Push — aktuell **206 Tests**
+Alle Ebenen laufen in CI bei jedem Push auf `main` und jedem Pull Request — aktuell **206 Tests**
 (168 pytest + 28 Vitest + 10 Playwright). Details: [docs/testing.md](docs/testing.md)
 
 ## Sicherheit

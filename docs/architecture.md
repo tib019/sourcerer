@@ -30,6 +30,10 @@ flowchart LR
         WEB["Öffentliches Web<br/>(nur http/https, keine internen Ziele)"]
     end
 
+    subgraph Eigen["Alternative: selbst gehostet (ADR-013)"]
+        OLL["Ollama<br/>qwen2.5 · bge-m3"]
+    end
+
     User((User)) --> FE
     FE -- "REST (JSON / multipart)" --> API
     FETCH -- "GET (Timeout, UA, Größen-Cap)" --> WEB
@@ -41,6 +45,8 @@ flowchart LR
     STUDIO -- "Quellen-Querschnitt" --> SB
     STUDIO -- "strukturierte JSON-Outputs" --> OAI
     AUDIO -- "Summary · TTS" --> OAI
+    ING -. "ollama-Modus: Embeddings" .-> OLL
+    RAG -. "ollama-Modus: Embedding · Chat" .-> OLL
 ```
 
 **Datenfluss:** Upload → Extract (pypdf) → Chunk (~800 Tokens, 15 % Overlap) → Embed →
@@ -50,4 +56,12 @@ Frontend mappt Zitate auf Chunks.
 
 **Provider-Grenze:** OpenAI, Pinecone und Supabase liegen hinter Interfaces
 ([ADR-006](adr/ADR-006-provider-abstraction.md)); im Fake-Modus ersetzt sie ein
-deterministisches In-Memory-Setup (Tests, CI, Offline-Demo).
+deterministisches In-Memory-Setup (Tests, CI, Offline-Demo). Im ollama-Modus
+([ADR-013](adr/ADR-013-self-hosted-models-ollama.md)) kommen Embeddings und Antworten
+von selbst gehosteten Modellen; kein Request verlässt die eigene Infrastruktur.
+
+| `SOURCERER_PROVIDERS` | Embeddings / LLM | Vektoren | Metadaten | TTS |
+|---|---|---|---|---|
+| `fake` (Default) | Fake (deterministisch) | In-Memory | In-Memory | Fake-WAV |
+| `openai` | OpenAI | Pinecone | Supabase Postgres | OpenAI tts-1 |
+| `ollama` | Ollama (lokal) | In-Memory (pgvector offen) | In-Memory | Fake-WAV |

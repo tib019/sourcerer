@@ -38,6 +38,15 @@ Modelle vergleichen, auf demselben Golden-Set wie die Tests:
 python scripts/compare_models.py ollama:qwen2.5:7b ollama:llama3.1:8b openai
 ```
 
+## Per Docker
+
+```bash
+docker compose up --build      # Backend auf :8000, offline (Fake-Provider)
+```
+
+Mit `backend/.env` übernimmt Compose die Variablen; dasselbe Image läuft in CI und
+beim Hoster ([ADR-012](adr/ADR-012-prebuilt-docker-image.md)).
+
 ## Env-Variablen (nur Namen — Werte gehören NIE ins Repo)
 
 | Variable | Beschreibung |
@@ -88,10 +97,11 @@ sourcerer/
   backend/app/
     ingest/       # TextExtractor (PDF/Text), Chunker, DocumentIngestor, WebPageFetcher (SSRF-Guard)
     rag/          # Retriever, PromptBuilder, CitationMapper, RAGPipeline, StudioService, AudioOverview
-    providers/    # ABCs + Implementierungen: Embeddings, LLM, VectorStore, TTS (je OpenAI + Fake)
+    providers/    # ABCs + Implementierungen: Embeddings, LLM, VectorStore, TTS (OpenAI, Ollama, Fake)
     repository.py / repository_supabase.py   # Metadaten: Interface + InMemory/Supabase
     main.py       # FastAPI + Composition Root (die EINE Stelle, die komponiert)
   backend/tests/  # unit/ · math/ · eval/ (Groundedness-Golden-Set)
+  backend/scripts/  # calibrate_min_score.py, compare_models.py (Modellvergleich)
   frontend/src/   # app/ (Page), components/, lib/ (api, types, validation, mermaid)
   e2e/            # Playwright (startet Backend fake + Frontend selbst)
   docs/           # dieses Verzeichnis: ADRs, Diagramme, Referenzen

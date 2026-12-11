@@ -35,7 +35,9 @@ Die Git-History erzählt den Prozess (Conventional Commits, Docs vor Code, Tests
 
 Alle wesentlichen Entscheidungen als ADRs in [docs/adr/](docs/adr/):
 Frontend/Backend-Split (001), Pinecone (002), keine Frameworks (003), Chunking (004),
-Zitat-Format (005), Provider-Abstraktion (006), OOP-Design (007).
+Zitat-Format (005), Provider-Abstraktion (006), OOP-Design (007), Audio-Overview (008),
+URL-Import mit SSRF-Härtung (009), Mindmap-Fallback (010), OAuth über Supabase (011),
+Docker-Image aus CI (012), selbst gehostete Modelle über Ollama (013).
 
 Zusätzlich: **Fake-Provider-Modus** (`SOURCERER_PROVIDERS=fake`) — deterministische
 Embedding/LLM/Store-Implementierungen hinter denselben Interfaces. Dadurch laufen Unit-,
@@ -98,8 +100,15 @@ Hochgeladene Dokumente sind untrusted Input → **Prompt-Injection-Risiko**. Ma�
   server-seitig, siehe §5). **Multi-User: umgesetzt** über Supabase Auth plus
   Ownership im Backend (ADR-011). Offen: Pinecone-Namespaces bei Account-Löschung
   per Auth-Webhook räumen, Rate-Limit pro Nutzer für LLM-Endpoints
-- **Monitoring:** in Produktion Langfuse für Kosten-/Qualitäts-Tracking der LLM-Calls
-  (im Code: simples Token/Kosten-Logging pro Call, siehe `providers/llm.py`)
+- **Monitoring:** größte offene Baustelle. Heute: Token-/Kosten-/Latenz-Logging pro Call
+  in den Providern, `/health`, Container-HEALTHCHECK, Keep-Alive-Action. Nächster Schritt:
+  strukturierte Logs, Metriken pro Anfrage (Latenz, Tokens, Kosten) und Alerts; für
+  LLM-Qualität Langfuse
+- **Selbst gehostet produktiv machen** ([ADR-013](docs/adr/ADR-013-self-hosted-models-ollama.md)):
+  `PgVectorStore` für persistente Vektoren im ollama-Modus, lokales TTS, Modellwahl per
+  `scripts/compare_models.py` belegen
+- **Kubernetes/GCP:** zustandsloser Container mit `$PORT`, `/health` und Env-Konfiguration
+  (ADR-012) passt direkt auf Cloud Run oder ein Deployment mit Liveness-/Readiness-Probe
 - Word-Support (weiterer `TextExtractor`), mehrere Notebooks pro User
 - **Audio-Overview ist umgesetzt** ([ADR-008](docs/adr/ADR-008-audio-overview-tts.md)):
   Quellen → LLM-Summary → TTS hinter `TTSProvider`-Interface (OpenAI tts-1 / FakeTTS

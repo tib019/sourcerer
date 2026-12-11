@@ -27,9 +27,15 @@ offline, reproduzierbar und kostenfrei.
 - **Kein Netz in Tests:** OpenAI/Pinecone/Supabase per Fake bzw. Mock
   (httpx.MockTransport, gemockter Supabase-Client, DNS gemockt).
 
-## CI (GitHub Actions, bei jedem Push)
+## CI (GitHub Actions)
 
 Drei Jobs, rot = kein Merge: **backend** (ruff + pytest), **frontend**
 (tsc + Vitest + next build), **e2e** (Playwright gegen den echten lokalen Stack).
+Danach baut der **Docker**-Workflow das Backend-Image und macht einen Smoke-Test
+(Container startet, `/health` antwortet, Prozess läuft nicht als root), bevor es nach
+GHCR geht ([ADR-012](adr/ADR-012-prebuilt-docker-image.md)).
+
+Hinweis: CI läuft bei Pushes auf `main` und bei Pull Requests, nicht bei Pushes auf
+andere Branches.
 
 Aktueller Stand: **168 pytest · 28 Vitest · 10 Playwright** — alle grün.
