@@ -11,7 +11,7 @@ Quellen** — mit klickbaren Zitaten, die auf die Original-Textstelle zeigen.
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 ![Node 22](https://img.shields.io/badge/node-22-brightgreen.svg)
-![Tests: 206](https://img.shields.io/badge/tests-231%20passing-success.svg)
+![Tests: 231](https://img.shields.io/badge/tests-231%20passing-success.svg)
 
 ### Demo
 
