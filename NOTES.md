@@ -84,13 +84,24 @@ Hochgeladene Dokumente sind untrusted Input → **Prompt-Injection-Risiko**. Ma�
 5. **Supabase: RLS aktiv auf allen Tabellen, keine Policies** — der anon-Key ist damit
    vollständig gesperrt (verifiziert: SELECT liefert leere Menge, INSERT → 42501/401).
    Zugriff ausschließlich server-seitig über den Service-Role-Key im Backend
-   (Railway-Env); das Frontend spricht nie direkt mit Supabase, nur mit der FastAPI.
+   (Railway-Env). Das Frontend spricht mit Supabase nur für den Login (Auth-API mit dem
+   öffentlichen Publishable Key); alle Daten laufen über die FastAPI.
 
 6. **OAuth (ADR-011):** Login über Supabase Auth (GitHub/Google, PKCE). Das Backend
    prüft jedes Access-Token selbst: Signatur (JWKS bzw. HS256), `exp`, `aud`, `iss`,
    `sub`, und die Algorithmen sind gepinnt. Jeder Notebook-Endpoint hängt an der
    `owned_notebook`-Dependency. Fremde IDs ergeben 404 statt 403, damit sich keine IDs
    abfragen lassen. Mit Auth an kann niemand mehr anonym OpenAI-Kosten erzeugen.
+7. **Rate-Limit pro Nutzer:** Alle Endpunkte mit Modellkosten (Import, Chat, Studio,
+   Audio) zählen in einem gleitenden Stundenfenster, Default 60 Aufrufe. Darüber 429 mit
+   `Retry-After`. Fremde Notebook-IDs zählen nicht, weil die Besitzprüfung zuerst läuft.
+8. **Security-Audit (Dezember 2026):** Ausgeliefertes JavaScript (77 Chunks, 4,3 MB)
+   enthält keine Secrets, nur öffentliche URLs und den Publishable Key. Source-Maps sind
+   nicht erreichbar, die Git-Historie enthält keine Keys. Ergebnis: Security-Header in
+   Frontend (CSP, X-Frame-Options, nosniff, Referrer-, Permissions-Policy) und Backend
+   nachgerüstet, Swagger/OpenAPI in Produktion aus (`SOURCERER_API_DOCS=off`).
+   Antworten rendern Markdown über einen eigenen Parser ohne `dangerouslySetInnerHTML`,
+   HTML aus LLM-Antworten bleibt Text.
 
 ## 6 · Produktions-Ausblick
 
@@ -99,7 +110,8 @@ Hochgeladene Dokumente sind untrusted Input → **Prompt-Injection-Risiko**. Ma�
 - **RLS: umgesetzt** (aktiv auf allen Tabellen, anon gesperrt, nur Service-Role
   server-seitig, siehe §5). **Multi-User: umgesetzt** über Supabase Auth plus
   Ownership im Backend (ADR-011). Offen: Pinecone-Namespaces bei Account-Löschung
-  per Auth-Webhook räumen, Rate-Limit pro Nutzer für LLM-Endpoints
+  per Auth-Webhook räumen, Rate-Limit-Zähler nach Redis bei mehreren Replikas, CSP mit
+  Nonces statt `'unsafe-inline'`
 - **Monitoring:** größte offene Baustelle. Heute: Token-/Kosten-/Latenz-Logging pro Call
   in den Providern, `/health`, Container-HEALTHCHECK, Keep-Alive-Action. Nächster Schritt:
   strukturierte Logs, Metriken pro Anfrage (Latenz, Tokens, Kosten) und Alerts; für

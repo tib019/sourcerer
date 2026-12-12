@@ -38,4 +38,4 @@ GHCR geht ([ADR-012](adr/ADR-012-prebuilt-docker-image.md)).
 Hinweis: CI läuft bei Pushes auf `main` und bei Pull Requests, nicht bei Pushes auf
 andere Branches.
 
-Aktueller Stand: **168 pytest · 28 Vitest · 10 Playwright** — alle grün.
+Aktueller Stand: **185 pytest · 36 Vitest · 10 Playwright** — alle grün.

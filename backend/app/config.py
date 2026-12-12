@@ -64,6 +64,12 @@ class Settings:
             float(raw) if (raw := os.environ.get("SOURCERER_MIN_SCORE")) else None
         )
     )
+    # Kostenpflichtige Aufrufe (Chat, Studio, Audio, Ingest) pro Nutzer und Stunde; 0 = aus
+    rate_limit_per_hour: int = field(
+        default_factory=lambda: int(os.environ.get("SOURCERER_RATE_LIMIT_PER_HOUR", "60"))
+    )
+    # Swagger/ReDoc/OpenAPI ausliefern? In Produktion "off": verrät die API-Oberfläche nicht.
+    api_docs: str = field(default_factory=lambda: os.environ.get("SOURCERER_API_DOCS", "on"))
     max_upload_bytes: int = field(
         default_factory=lambda: int(
             os.environ.get("SOURCERER_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024))
@@ -93,6 +99,10 @@ class Settings:
                 raise ValueError("OLLAMA_CHAT_MODEL und OLLAMA_EMBED_MODEL dürfen nicht leer sein")
         if self.auth not in ("off", "supabase"):
             raise ValueError("SOURCERER_AUTH muss 'off' oder 'supabase' sein")
+        if self.api_docs not in ("on", "off"):
+            raise ValueError("SOURCERER_API_DOCS muss 'on' oder 'off' sein")
+        if self.rate_limit_per_hour < 0:
+            raise ValueError("SOURCERER_RATE_LIMIT_PER_HOUR darf nicht negativ sein")
         if self.auth == "supabase" and not self.supabase_url:
             raise ValueError("SOURCERER_AUTH=supabase braucht SUPABASE_URL (Issuer/JWKS)")
         if self.providers == "openai":

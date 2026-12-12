@@ -43,3 +43,11 @@ class ProviderUnavailableError(SourcererError):
 
 class AuthenticationError(SourcererError):
     """Kein, abgelaufenes oder ungültiges Zugangstoken (→ 401)."""
+
+
+class RateLimitExceededError(SourcererError):
+    """Nutzer hat sein Kontingent für kostenpflichtige Modell-Aufrufe erreicht (→ 429)."""
+
+    def __init__(self, message: str, retry_after: int) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after

@@ -26,6 +26,7 @@ from app.errors import (
     GenerationError,
     NotebookNotFoundError,
     ProviderUnavailableError,
+    RateLimitExceededError,
     UnsupportedFileTypeError,
     UrlFetchFailedError,
     UrlNotAllowedError,
@@ -52,6 +53,7 @@ from app.rag.studio import (
     StudioService,
     SuggestedQuestionsResult,
 )
+from app.ratelimit import RateLimiter
 from app.repository import InMemoryNotebookRepository, NotebookRepository
 
 logging.basicConfig(level=logging.INFO)
@@ -191,12 +193,33 @@ def create_app(
         citation_mapper=CitationMapper(),
     )
 
+    docs_on = settings.api_docs == "on"
     app = FastAPI(
         title="Sourcerer",
         version="0.1.0",
         description="Grounded RAG mit klickbaren Zitaten — keine Antwort ohne "
         "Quelle. Vollständige Referenz: docs/api-reference.md im Repo.",
+        # In Produktion aus: Swagger/OpenAPI legen sonst die komplette API-Oberfläche offen.
+        docs_url="/docs" if docs_on else None,
+        redoc_url="/redoc" if docs_on else None,
+        openapi_url="/openapi.json" if docs_on else None,
     )
+    limiter = RateLimiter(settings.rate_limit_per_hour)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        # Antworten enthalten Nutzerdaten (Quellen, Chat) — nie in Proxy-/Browser-Caches.
+        response.headers.setdefault("Cache-Control", "no-store")
+        if request.url.path not in ("/docs", "/redoc"):
+            # Reine JSON-API: nichts darf als Dokument rendern oder Skripte laden.
+            response.headers.setdefault(
+                "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
+            )
+        return response
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -227,8 +250,16 @@ def create_app(
             raise NotebookNotFoundError(f"Notebook '{notebook_id}' existiert nicht.")
         return notebook
 
+    def metered_notebook(
+        notebook: Notebook = Depends(owned_notebook), user: AuthUser = Depends(current_user)
+    ) -> Notebook:
+        # Erst Besitz prüfen (fremde IDs verbrauchen kein Kontingent), dann zählen.
+        limiter.check(user.id)
+        return notebook
+
     user_dep = Depends(current_user)
     owned = Depends(owned_notebook)
+    metered = Depends(metered_notebook)  # kostet Modell-Aufrufe → Rate-Limit
 
     @app.get("/health", summary="Health-Check inkl. aktivem Provider- und Auth-Modus")
     def health() -> dict[str, str]:
@@ -268,7 +299,7 @@ def create_app(
         summary="Datei-Upload (PDF/TXT/MD)",
     )
     async def upload_document(
-        notebook_id: str, file: UploadFile = File(...), _: Notebook = owned
+        notebook_id: str, file: UploadFile = File(...), _: Notebook = metered
     ) -> DocumentResponse:
         # Höchstens Limit+1 Bytes lesen: Übergroßes landet nie komplett im RAM,
         # der Ingestor erkennt die Überschreitung trotzdem (→ 413).
@@ -295,7 +326,7 @@ def create_app(
         summary="Text als Quelle einfügen",
     )
     def paste_text(
-        notebook_id: str, body: PasteTextRequest, _: Notebook = owned
+        notebook_id: str, body: PasteTextRequest, _: Notebook = metered
     ) -> DocumentResponse:
         result = ingestor.ingest(
             body.text.encode("utf-8"),
@@ -320,7 +351,7 @@ def create_app(
         "nur text/html oder text/plain (ADR-009).",
     )
     def import_url(
-        notebook_id: str, body: ImportUrlRequest, _: Notebook = owned
+        notebook_id: str, body: ImportUrlRequest, _: Notebook = metered
     ) -> DocumentResponse:
         page = url_fetcher.fetch(body.url)  # wirft UrlNotAllowed/UrlFetchFailed (ADR-009)
         result = ingestor.ingest(
@@ -383,32 +414,32 @@ def create_app(
         response_model=SuggestedQuestionsResult,
         summary="3-4 Einstiegsfragen aus den Quellen",
     )
-    def suggested_questions(notebook_id: str, _: Notebook = owned) -> SuggestedQuestionsResult:
+    def suggested_questions(notebook_id: str, _: Notebook = metered) -> SuggestedQuestionsResult:
         return studio.suggested_questions(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/report", response_model=ReportResult,
               summary="Zitierter Bericht über alle Quellen")
-    def report(notebook_id: str, _: Notebook = owned) -> ReportResult:
+    def report(notebook_id: str, _: Notebook = metered) -> ReportResult:
         return studio.report(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/flashcards", response_model=FlashcardsResult,
               summary="8-12 Karteikarten aus den Quellen")
-    def flashcards(notebook_id: str, _: Notebook = owned) -> FlashcardsResult:
+    def flashcards(notebook_id: str, _: Notebook = metered) -> FlashcardsResult:
         return studio.flashcards(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/quiz", response_model=QuizResult,
               summary="Multiple-Choice-Quiz aus den Quellen")
-    def quiz(notebook_id: str, _: Notebook = owned) -> QuizResult:
+    def quiz(notebook_id: str, _: Notebook = metered) -> QuizResult:
         return studio.quiz(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/mindmap", response_model=MindmapResult,
               summary="Mindmap (Mermaid, serverseitig bereinigt)")
-    def mindmap(notebook_id: str, _: Notebook = owned) -> MindmapResult:
+    def mindmap(notebook_id: str, _: Notebook = metered) -> MindmapResult:
         return studio.mindmap(notebook_id)
 
     @app.post("/notebooks/{notebook_id}/audio-overview", response_model=AudioOverviewResponse,
               summary="Quellen-Zusammenfassung als Audio (TTS)")
-    def audio_overview(notebook_id: str, _: Notebook = owned) -> AudioOverviewResponse:
+    def audio_overview(notebook_id: str, _: Notebook = metered) -> AudioOverviewResponse:
         overview = audio_overview_service.generate(notebook_id)
         return AudioOverviewResponse(
             summary=overview.summary,
@@ -421,7 +452,7 @@ def create_app(
               description="Antwortet ausschließlich aus den Quellen des Notebooks, "
               "mit [n]-Zitaten. Ohne belastbare Quelle: 'Dazu steht nichts "
               "in den Quellen.'")
-    def chat(notebook_id: str, body: ChatRequest, _: Notebook = owned) -> ChatResponse:
+    def chat(notebook_id: str, body: ChatRequest, _: Notebook = metered) -> ChatResponse:
         answer = pipeline.answer(body.question, notebook_id)
         return ChatResponse(
             answer=answer.text,
@@ -449,6 +480,16 @@ def _register_error_handlers(app: FastAPI) -> None:
         )
 
     app.add_exception_handler(AuthenticationError, unauthorized)
+
+    def too_many_requests(request: Request, exc: Exception) -> JSONResponse:
+        retry_after = getattr(exc, "retry_after", 60)
+        return JSONResponse(
+            status_code=429,
+            content={"detail": str(exc)},
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    app.add_exception_handler(RateLimitExceededError, too_many_requests)
 
     for error_type, status in (
         (UnsupportedFileTypeError, 400),
