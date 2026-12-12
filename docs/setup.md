@@ -65,6 +65,8 @@ beim Hoster ([ADR-012](adr/ADR-012-prebuilt-docker-image.md)).
 | `SOURCERER_MIN_SCORE` | Override für den Retrieval-Floor (Default siehe ADR-004) |
 | `SOURCERER_MAX_UPLOAD_BYTES` | Upload-Limit (Default 10 MB) |
 | `SOURCERER_CORS_ORIGINS` | erlaubte Frontend-Origins, kommagetrennt |
+| `SOURCERER_RATE_LIMIT_PER_HOUR` | kostenpflichtige Aufrufe (Chat, Studio, Audio, Import) pro Nutzer und Stunde; Default 60, `0` = aus. Darüber → 429 mit `Retry-After` |
+| `SOURCERER_API_DOCS` | `on` (Default) oder `off`: blendet `/docs`, `/redoc`, `/openapi.json` aus; in Produktion `off` |
 | `SOURCERER_AUTH` | `off` (Default, Single-User-Demo) oder `supabase` (OAuth-Login Pflicht, [ADR-011](adr/ADR-011-oauth-supabase-auth.md)); braucht `SUPABASE_URL` |
 | `SUPABASE_JWT_SECRET` | nur Legacy-HS256-Projekte; leer = Public Keys via JWKS (empfohlen) |
 | `PORT` | Bind-Port des Backends (Railway injiziert; Default 8000) |

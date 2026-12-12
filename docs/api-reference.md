@@ -1,13 +1,17 @@
 # API-Referenz
 
 Vollständige Referenz aller Endpoints. Interaktiv: `/docs` (Swagger UI) auf dem
-laufenden Backend. Alle Fehler haben die Form `{"detail": "<Meldung>"}`.
+laufenden Backend, sofern `SOURCERER_API_DOCS=on` (Default; in Produktion `off`). Alle Fehler haben die Form `{"detail": "<Meldung>"}`.
 
 **Auth ([ADR-011](adr/ADR-011-oauth-supabase-auth.md)):** Bei `SOURCERER_AUTH=supabase`
 braucht jeder Endpoint außer `/health` den Header
 `Authorization: Bearer <Supabase-Access-Token>`. Notebooks gehören dem Nutzer, der sie
 anlegt. Fremde Notebook-IDs verhalten sich wie unbekannte IDs (404). Bei
 `SOURCERER_AUTH=off` (Default) entfällt der Header.
+
+**Security-Header:** Jede Antwort trägt `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` und
+(außer `/docs`, `/redoc`) `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
 
 ## Fehlercodes (überall gleich gemappt)
 
@@ -17,6 +21,7 @@ anlegt. Fremde Notebook-IDs verhalten sich wie unbekannte IDs (404). Bei
 | 400 | `UnsupportedFileTypeError` / `UrlNotAllowedError` | unbekannter Dateityp · URL-Schema ≠ http/https oder Ziel im internen Netz (SSRF-Block, [ADR-009](adr/ADR-009-url-import-ssrf.md)) |
 | 404 | `NotebookNotFoundError` / `DocumentNotFoundError` | unbekannte Notebook-/Dokument-ID (auch: Dokument gehört zu anderem Notebook) |
 | 413 | `FileTooLargeError` | Upload über dem Limit (Default 10 MB) |
+| 429 | `RateLimitExceededError` | mehr als `SOURCERER_RATE_LIMIT_PER_HOUR` kostenpflichtige Aufrufe pro Nutzer in einer Stunde (Upload, Text, URL, Chat, alle Studio-Endpunkte, Audio). Header `Retry-After` in Sekunden. Fremde Notebook-IDs (404) zählen nicht |
 | 422 | `EmptyDocumentError` / `UrlFetchFailedError` | kein extrahierbarer Text · leeres Notebook für Generatoren · URL: HTTP-Fehler, falscher Content-Type, > 5 MB |
 | 502 | `GenerationError` | LLM lieferte kein schema-konformes JSON (Studio) |
 | 503 | `ProviderUnavailableError` | Modell-Server (Ollama) nicht erreichbar, Modell nicht geladen oder Antwort unbrauchbar ([ADR-013](adr/ADR-013-self-hosted-models-ollama.md)) |

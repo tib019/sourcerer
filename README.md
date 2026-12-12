@@ -11,7 +11,7 @@ Quellen** — mit klickbaren Zitaten, die auf die Original-Textstelle zeigen.
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 ![Node 22](https://img.shields.io/badge/node-22-brightgreen.svg)
-![Tests: 206](https://img.shields.io/badge/tests-206%20passing-success.svg)
+![Tests: 206](https://img.shields.io/badge/tests-231%20passing-success.svg)
 
 ### Demo
 
@@ -179,8 +179,8 @@ Vollständige Referenz mit Request/Response-Formen und Fehlercodes:
 | Unit (TS) | `cd frontend && npm test` | Zitat-Parsing/-Rendering, API-Client |
 | E2E | `cd e2e && npx playwright test` | Upload → Frage → zitierte Antwort → Zitat-Klick · Quellen löschen · Notebook-Isolation · Studio |
 
-Alle Ebenen laufen in CI bei jedem Push auf `main` und jedem Pull Request — aktuell **206 Tests**
-(168 pytest + 28 Vitest + 10 Playwright). Details: [docs/testing.md](docs/testing.md)
+Alle Ebenen laufen in CI bei jedem Push auf `main` und jedem Pull Request — aktuell **231 Tests**
+(185 pytest + 36 Vitest + 10 Playwright). Details: [docs/testing.md](docs/testing.md)
 
 ## Sicherheit
 
