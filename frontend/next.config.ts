@@ -18,15 +18,17 @@ function origin(url: string | undefined): string | null {
 
 const apiOrigin = origin(process.env.NEXT_PUBLIC_API_URL) ?? "http://localhost:8000";
 const supabaseOrigin = origin(process.env.NEXT_PUBLIC_SUPABASE_URL);
+// Nur `next dev`: React Refresh braucht eval, Hot Reload eine WebSocket-Verbindung.
+const isDev = process.env.NODE_ENV === "development";
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://avatars.githubusercontent.com",
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
-  `connect-src 'self' ${[apiOrigin, supabaseOrigin].filter(Boolean).join(" ")}`,
+  `connect-src 'self' ${[apiOrigin, supabaseOrigin, isDev ? "ws:" : null].filter(Boolean).join(" ")}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
